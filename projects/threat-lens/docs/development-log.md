@@ -303,3 +303,81 @@ Status: Local verification complete
 - Hosted positive CI verification.
 - Controlled hosted failure testing.
 - Security findings closure and documentation.
+
+
+### Phase 1D.2D.6–8 — Hosted CI Verification and Security Closure
+
+Date: 2026-11-28
+Status: Security verification complete; documentation closure pending
+
+#### Hosted Positive Verification
+
+- Application regression tests: 231 passed.
+- CI security module tests: 120 passed.
+- Total regression tests: 351 passed.
+- Failed tests: 0.
+- Skipped tests: 0.
+- Application combined coverage: 99.30%.
+- CI security module combined coverage: 98.67%.
+- Mandatory evidence reports: 9 of 9.
+- Known dependency vulnerabilities: 0 reported.
+- Bandit findings: 0.
+- Bandit lines analyzed: 1,672.
+
+#### Controlled Hosted Failure Testing
+
+Objective:
+Verify that the CI pipeline fails closed when presented
+with incomplete dependency security evidence.
+
+Method:
+- Created an isolated CI negative testing branch.
+- Executed the standard security and regression assessments.
+- Replaced the bootstrap audit report with an empty
+  dependency inventory before independent validation.
+- Preserved the resulting security evidence artifacts.
+
+Expected Result:
+The independent evidence validator rejects the incomplete
+assessment and returns a nonzero exit code.
+
+Actual Result:
+CI evidence validation failed: Empty or invalid dependency
+assessment: bootstrap-audit.json
+
+Expected exit code: 1
+Actual exit code: 1
+
+Assessment: PASS
+
+#### Security Findings Disposition
+
+- TL-SCA-001: Remediated and verified.
+- TL-CI-001: Remediated and verified.
+- TL-CI-002: Remediated and verified.
+- TL-CI-003: Remediated and verified.
+- TL-CI-004: Remediated and verified.
+
+#### Residual Limitations
+
+- Hosted verification currently targets Windows.
+- Security evidence is not cryptographically authenticated.
+- Dependency assessments identify known vulnerabilities
+  available to the configured vulnerability data source.
+- Application regression baseline verifies test quantity,
+  not individual test identities.
+- Two CI module statements and one partial branch remain
+  uncovered.
+- Controlled hosted failure testing demonstrates rejection
+  of incomplete bootstrap evidence, not every possible
+  CI/CD compromise.
+- Software supply-chain risks remain subject to ongoing
+  assessment and dependency governance.
+
+#### Conclusion
+
+ThreatLens demonstrated independent security evidence
+validation, reproducible dependency installation,
+automated security and regression assessments, coverage
+threshold enforcement, and fail-closed behavior under
+controlled incomplete evidence conditions.
