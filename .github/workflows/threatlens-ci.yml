@@ -1,0 +1,265 @@
+
+name: ThreatLens CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feature/threatlens-*"
+    paths:
+      - "projects/threat-lens/**"
+      - ".github/workflows/threatlens-ci.yml"
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "projects/threat-lens/**"
+      - ".github/workflows/threatlens-ci.yml"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: threatlens-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security-and-quality:
+    name: ThreatLens Security and Quality Gates
+
+    runs-on: windows-2022
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: projects/threat-lens
+
+    env:
+      PYTHONUTF8: "1"
+      PYTHONUNBUFFERED: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PIP_NO_INPUT: "1"
+
+    steps:
+      # -------------------------------------------------------
+      # Repository and Python provisioning
+      # -------------------------------------------------------
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configure Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: projects/threat-lens/.python-version
+
+      - name: Verify Python version
+        run: |
+          python --version
+
+          $expected = (Get-Content .python-version -Raw).Trim()
+          $actual = python -c "import platform; print(platform.python_version())"
+
+          if ($actual -ne $expected) {
+              throw "Python version mismatch."
+          }
+
+      - name: Initialize CI directories
+        run: |
+          New-Item -ItemType Directory -Path ci-artifacts -Force
+
+      # -------------------------------------------------------
+      # Independent environment provisioning
+      # -------------------------------------------------------
+
+      - name: Create verification environments
+        run: |
+          $runtimeEnv = Join-Path $env:RUNNER_TEMP "threatlens-runtime"
+          $devEnv = Join-Path $env:RUNNER_TEMP "threatlens-development"
+
+          python -m venv $runtimeEnv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          python -m venv $devEnv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $runtimePython = Join-Path $runtimeEnv "Scripts\python.exe"
+          $devPython = Join-Path $devEnv "Scripts\python.exe"
+
+          "RUNTIME_PYTHON=$runtimePython" |
+              Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+          "DEV_PYTHON=$devPython" |
+              Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      # -------------------------------------------------------
+      # Bootstrap security
+      # -------------------------------------------------------
+
+      - name: Install runtime bootstrap dependencies
+        run: |
+          & $env:RUNTIME_PYTHON -m pip install `
+              --require-hashes `
+              --no-cache-dir `
+              --only-binary=:all: `
+              -r requirements-bootstrap-lock.txt
+
+      - name: Install development bootstrap dependencies
+        run: |
+          & $env:DEV_PYTHON -m pip install `
+              --require-hashes `
+              --no-cache-dir `
+              --only-binary=:all: `
+              -r requirements-bootstrap-lock.txt
+
+      - name: Verify bootstrap installer versions
+        run: |
+          $expected = (Get-Content requirements-bootstrap.txt -Raw).Trim()
+          $expected = $expected -replace '^pip==', ''
+
+          foreach ($interpreter in @(
+              $env:RUNTIME_PYTHON,
+              $env:DEV_PYTHON
+          )) {
+              $actual = & $interpreter -c "import pip; print(pip.__version__)"
+
+              if ($LASTEXITCODE -ne 0) {
+                  exit $LASTEXITCODE
+              }
+
+              if ($actual -ne $expected) {
+                  throw "Bootstrap installer version mismatch."
+              }
+
+              & $interpreter -m pip --version
+          }
+
+      # -------------------------------------------------------
+      # Hash-verified dependency installation
+      # -------------------------------------------------------
+
+      - name: Install runtime dependencies
+        run: |
+          & $env:RUNTIME_PYTHON -m pip install `
+              --require-hashes `
+              --no-cache-dir `
+              --only-binary=:all: `
+              -r requirements-lock.txt
+
+      - name: Install development dependencies
+        run: |
+          & $env:DEV_PYTHON -m pip install `
+              --require-hashes `
+              --no-cache-dir `
+              --only-binary=:all: `
+              -r requirements-dev-lock.txt
+
+      - name: Verify runtime dependency consistency
+        run: |
+          & $env:RUNTIME_PYTHON -m pip check
+
+      - name: Verify development dependency consistency
+        run: |
+          & $env:DEV_PYTHON -m pip check
+
+      # -------------------------------------------------------
+      # Software composition analysis
+      # -------------------------------------------------------
+
+      - name: Audit bootstrap dependency lock
+        run: |
+          & $env:DEV_PYTHON -m pip_audit `
+              -r requirements-bootstrap-lock.txt `
+              --require-hashes `
+              --strict `
+              --format json `
+              --output ci-artifacts/bootstrap-audit.json
+
+      - name: Audit runtime dependency lock
+        run: |
+          & $env:DEV_PYTHON -m pip_audit `
+              -r requirements-lock.txt `
+              --require-hashes `
+              --strict `
+              --format json `
+              --output ci-artifacts/runtime-lock-audit.json
+
+      - name: Audit development dependency lock
+        run: |
+          & $env:DEV_PYTHON -m pip_audit `
+              -r requirements-dev-lock.txt `
+              --require-hashes `
+              --strict `
+              --format json `
+              --output ci-artifacts/development-lock-audit.json
+
+      - name: Audit installed runtime environment
+        run: |
+          $env:PIPAPI_PYTHON_LOCATION = $env:RUNTIME_PYTHON
+
+          & $env:DEV_PYTHON -m pip_audit `
+              --local `
+              --strict `
+              --format json `
+              --output ci-artifacts/runtime-environment-audit.json
+
+      - name: Audit installed development environment
+        run: |
+          $env:PIPAPI_PYTHON_LOCATION = $env:DEV_PYTHON
+
+          & $env:DEV_PYTHON -m pip_audit `
+              --local `
+              --strict `
+              --format json `
+              --output ci-artifacts/development-environment-audit.json
+
+      # -------------------------------------------------------
+      # Application security and quality gates
+      # -------------------------------------------------------
+
+      - name: Verify Python compilation
+        run: |
+          & $env:DEV_PYTHON -m compileall -q src tests main.py
+
+      - name: Execute Bandit static security analysis
+        run: |
+          & $env:DEV_PYTHON -m bandit `
+              -r src main.py `
+              -f json `
+              -o ci-artifacts/bandit-report.json
+
+      - name: Execute functional and security regression tests
+        run: |
+          & $env:DEV_PYTHON -m pytest tests/ -v `
+              --cov=src `
+              --cov=main `
+              --cov-branch `
+              --cov-report=term-missing `
+              --cov-report=xml:ci-artifacts/coverage.xml `
+              --cov-fail-under=98 `
+              --junitxml=ci-artifacts/pytest-results.xml
+
+      # -------------------------------------------------------
+      # Evidence retention
+      # -------------------------------------------------------
+
+      - name: Upload security and testing reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: threatlens-security-reports
+          path: projects/threat-lens/ci-artifacts/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Confirm successful security verification
+        if: ${{ success() }}
+        run: |
+          Write-Output "ThreatLens CI security and quality gates passed."
