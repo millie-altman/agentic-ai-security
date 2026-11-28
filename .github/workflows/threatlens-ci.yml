@@ -247,13 +247,7 @@ jobs:
 
       - name: Verify CI security module
         run: |
-            & $env:DEV_PYTHON -m pytest tests/security/test_ci_evidence.py `
-            -v `
-            --cov=scripts `
-            --cov-branch `           
-            --cov-report=term-missing `
-            --cov-report=xml:ci-artifacts/ci-module-coverage.xml `
-            --cov-fail-under=98
+          & $env:DEV_PYTHON -m pytest tests/security/test_ci_evidence.py -v --cov=scripts --cov-branch --cov-report=term-missing --cov-report=xml:ci-artifacts/ci-module-coverage.xml --cov-fail-under=98
 
       - name: Execute functional and security regression tests
         run: |
