@@ -1,4 +1,4 @@
-
+MINIMUM_CI_MODULE_COVERAGE = 98.0
 """Validate ThreatLens CI security evidence before accepting a run."""
 
 import json
@@ -410,6 +410,35 @@ def validate_coverage(path, minimum=MINIMUM_COVERAGE):
     return combined
 
 
+
+def validate_application_test_count(
+    path,
+    minimum=MINIMUM_APPLICATION_TESTS,
+):
+    """Verify the original application regression test baseline."""
+    root = load_xml(path)
+
+    application_tests = 0
+
+    for testcase in root.iter("testcase"):
+        classname = testcase.get("classname", "")
+
+        if classname.startswith(
+            (
+                "tests.functional.",
+                "tests.security.",
+            )
+        ) and classname != "tests.security.test_ci_evidence":
+            application_tests += 1
+
+    require(
+        application_tests >= minimum,
+        "Application regression test count below required baseline.",
+    )
+
+    return application_tests
+
+
 def validate_all_evidence(
     project_root=PROJECT_ROOT,
     artifact_directory=ARTIFACT_DIRECTORY,
@@ -456,18 +485,49 @@ def validate_all_evidence(
     )
     print(f"PASS: Bandit ({loc} lines analyzed)")
 
-    tests = validate_pytest(
-        artifact_directory / "pytest-results.xml"
-    )
+    pytest_report = artifact_directory / "pytest-results.xml"
+
+    tests = validate_pytest(pytest_report)
     print(f"PASS: Pytest ({tests} tests)")
+
+    application_tests = validate_application_test_count(
+        pytest_report
+    )
+    print(
+        f"PASS: Application regression baseline "
+        f"({application_tests} tests)"
+    )
 
     coverage = validate_coverage(
         artifact_directory / "coverage.xml"
     )
-    print(f"PASS: Combined coverage ({coverage:.2f}%)")
+    print(f"PASS: Application coverage ({coverage:.2f}%)")
+
+    ci_coverage = validate_coverage(
+        artifact_directory / "ci-module-coverage.xml",
+        minimum=MINIMUM_CI_MODULE_COVERAGE,
+    )
+    print(f"PASS: CI module coverage ({ci_coverage:.2f}%)")
 
     print("All required CI security evidence verified.")
 
+
+def main():
+    """Return a nonzero exit code for incomplete security evidence."""
+    try:
+        validate_all_evidence()
+    except (EvidenceValidationError, OSError, UnicodeError) as exc:
+        print(
+            f"CI evidence validation failed: {exc}",
+            file=sys.stderr,
+        )
+        return 1
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
 
 def main():
     """Return a nonzero exit code for incomplete security evidence."""

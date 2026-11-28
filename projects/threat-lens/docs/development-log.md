@@ -267,3 +267,39 @@ Independent evidence validation was introduced following the discovery of an inc
 Initial security assessments identified potentially unsafe XML parsing and unsupported development dependency lock syntax. Both issues are undergoing remediation before integration into the hosted CI pipeline.
 
 Status: Security hardening in progress.
+
+
+### Phase 1D.2D.5 — CI Security Integration Testing
+
+Date: 2026-11-28
+Status: Local verification complete
+
+#### Implementation
+- Expanded CI security regression tests from 86 to 120.
+- Implemented end-to-end synthetic evidence validation.
+- Enforced independent application regression baseline of 231 tests.
+- Enforced minimum 98% combined CI module coverage.
+- Expanded mandatory CI evidence inventory to nine reports.
+- Verified CLI success and failure handling.
+- Added workflow-level CI module coverage enforcement.
+
+#### Verification Results
+- CI security module tests: 120 passed.
+- CI security module combined coverage: 98.67%.
+- Previous hosted CI module coverage: 87.11%.
+- Coverage improvement: 11.56 percentage points.
+- Full regression suite: Passed.
+- Bandit security assessment: Passed.
+- Git whitespace validation: Passed.
+
+#### Residual Limitations
+- Two uncovered statements and one partial branch remain.
+- Application regression baseline verifies test quantity,
+  not individual test identities.
+- Evidence validation does not provide cryptographic
+  authentication of report provenance.
+
+#### Next Steps
+- Hosted positive CI verification.
+- Controlled hosted failure testing.
+- Security findings closure and documentation.
