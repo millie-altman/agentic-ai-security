@@ -20,3 +20,5 @@ bandit==1.9.4
 
 # Dependency vulnerability auditing
 pip-audit==2.10.1
+
+defusedxml==0.7.1

@@ -29,7 +29,6 @@ concurrency:
 jobs:
   security-and-quality:
     name: ThreatLens Security and Quality Gates
-
     runs-on: windows-2022
     timeout-minutes: 15
 
@@ -46,9 +45,9 @@ jobs:
       PIP_NO_INPUT: "1"
 
     steps:
-      # -------------------------------------------------------
-      # Repository and Python provisioning
-      # -------------------------------------------------------
+      # --------------------------------------------------
+      # Repository and environment provisioning
+      # --------------------------------------------------
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,22 +61,22 @@ jobs:
 
       - name: Verify Python version
         run: |
-          python --version
-
           $expected = (Get-Content .python-version -Raw).Trim()
           $actual = python -c "import platform; print(platform.python_version())"
 
-          if ($actual -ne $expected) {
-              throw "Python version mismatch."
+          if ($LASTEXITCODE -ne 0) {
+              throw "Unable to determine Python version."
           }
+
+          if ($actual -ne $expected) {
+              throw "Python version mismatch. Expected $expected, received $actual."
+          }
+
+          Write-Host "Verified Python version: $actual"
 
       - name: Initialize CI directories
         run: |
-          New-Item -ItemType Directory -Path ci-artifacts -Force
-
-      # -------------------------------------------------------
-      # Independent environment provisioning
-      # -------------------------------------------------------
+          New-Item -ItemType Directory -Path ci-artifacts -Force | Out-Null
 
       - name: Create verification environments
         run: |
@@ -85,23 +84,26 @@ jobs:
           $devEnv = Join-Path $env:RUNNER_TEMP "threatlens-development"
 
           python -m venv $runtimeEnv
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "Runtime environment creation failed."
+          }
 
           python -m venv $devEnv
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "Development environment creation failed."
+          }
 
           $runtimePython = Join-Path $runtimeEnv "Scripts\python.exe"
           $devPython = Join-Path $devEnv "Scripts\python.exe"
 
-          "RUNTIME_PYTHON=$runtimePython" |
-              Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "RUNTIME_PYTHON=$runtimePython" >> $env:GITHUB_ENV
+          "DEV_PYTHON=$devPython" >> $env:GITHUB_ENV
 
-          "DEV_PYTHON=$devPython" |
-              Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-
-      # -------------------------------------------------------
-      # Bootstrap security
-      # -------------------------------------------------------
+      # --------------------------------------------------
+      # Secure bootstrap and dependency installation
+      # --------------------------------------------------
 
       - name: Install runtime bootstrap dependencies
         run: |
@@ -121,29 +123,32 @@ jobs:
 
       - name: Verify bootstrap installer versions
         run: |
-          $expected = (Get-Content requirements-bootstrap.txt -Raw).Trim()
-          $expected = $expected -replace '^pip==', ''
+          $expected = (
+              Get-Content requirements-bootstrap.txt -Raw
+          ).Trim() -replace "^pip==", ""
 
-          foreach ($interpreter in @(
-              $env:RUNTIME_PYTHON,
-              $env:DEV_PYTHON
-          )) {
-              $actual = & $interpreter -c "import pip; print(pip.__version__)"
+          $runtimeVersion = & $env:RUNTIME_PYTHON -c "import pip; print(pip.__version__)"
 
-              if ($LASTEXITCODE -ne 0) {
-                  exit $LASTEXITCODE
-              }
-
-              if ($actual -ne $expected) {
-                  throw "Bootstrap installer version mismatch."
-              }
-
-              & $interpreter -m pip --version
+          if ($LASTEXITCODE -ne 0) {
+              throw "Unable to verify runtime installer."
           }
 
-      # -------------------------------------------------------
-      # Hash-verified dependency installation
-      # -------------------------------------------------------
+          $devVersion = & $env:DEV_PYTHON -c "import pip; print(pip.__version__)"
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "Unable to verify development installer."
+          }
+
+          if ($runtimeVersion -ne $expected) {
+              throw "Runtime installer version mismatch."
+          }
+
+          if ($devVersion -ne $expected) {
+              throw "Development installer version mismatch."
+          }
+
+          Write-Host "Verified runtime pip: $runtimeVersion"
+          Write-Host "Verified development pip: $devVersion"
 
       - name: Install runtime dependencies
         run: |
@@ -169,15 +174,17 @@ jobs:
         run: |
           & $env:DEV_PYTHON -m pip check
 
-      # -------------------------------------------------------
+      # --------------------------------------------------
       # Software composition analysis
-      # -------------------------------------------------------
+      # TL-CI-001: Explicit dependency collection
+      # --------------------------------------------------
 
       - name: Audit bootstrap dependency lock
         run: |
           & $env:DEV_PYTHON -m pip_audit `
               -r requirements-bootstrap-lock.txt `
               --require-hashes `
+              --disable-pip `
               --strict `
               --format json `
               --output ci-artifacts/bootstrap-audit.json
@@ -187,6 +194,7 @@ jobs:
           & $env:DEV_PYTHON -m pip_audit `
               -r requirements-lock.txt `
               --require-hashes `
+              --disable-pip `
               --strict `
               --format json `
               --output ci-artifacts/runtime-lock-audit.json
@@ -196,6 +204,7 @@ jobs:
           & $env:DEV_PYTHON -m pip_audit `
               -r requirements-dev-lock.txt `
               --require-hashes `
+              --disable-pip `
               --strict `
               --format json `
               --output ci-artifacts/development-lock-audit.json
@@ -220,24 +229,36 @@ jobs:
               --format json `
               --output ci-artifacts/development-environment-audit.json
 
-      # -------------------------------------------------------
-      # Application security and quality gates
-      # -------------------------------------------------------
+      # --------------------------------------------------
+      # Static analysis and regression testing
+      # --------------------------------------------------
 
       - name: Verify Python compilation
         run: |
-          & $env:DEV_PYTHON -m compileall -q src tests main.py
+          & $env:DEV_PYTHON -m compileall `
+              -q src scripts tests main.py
 
       - name: Execute Bandit static security analysis
         run: |
           & $env:DEV_PYTHON -m bandit `
-              -r src main.py `
+              -r src scripts main.py `
               -f json `
               -o ci-artifacts/bandit-report.json
 
+      - name: Verify CI security module
+        run: |
+          & $env:DEV_PYTHON -m pytest `
+              tests/security/test_ci_evidence.py `
+              -v `
+              --cov=scripts `
+              --cov-branch `
+              --cov-report=term-missing `
+              --cov-report=xml:ci-artifacts/ci-module-coverage.xml
+
       - name: Execute functional and security regression tests
         run: |
-          & $env:DEV_PYTHON -m pytest tests/ -v `
+          & $env:DEV_PYTHON -m pytest tests/ `
+              -v `
               --cov=src `
               --cov=main `
               --cov-branch `
@@ -246,9 +267,19 @@ jobs:
               --cov-fail-under=98 `
               --junitxml=ci-artifacts/pytest-results.xml
 
-      # -------------------------------------------------------
-      # Evidence retention
-      # -------------------------------------------------------
+      # --------------------------------------------------
+      # Independent security evidence validation
+      # Dedicated module maintains security policy
+      # independently of workflow orchestration.
+      # --------------------------------------------------
+
+      - name: Validate CI security evidence
+        run: |
+          & $env:DEV_PYTHON -m scripts.validate_ci_evidence
+
+      # --------------------------------------------------
+      # Evidence retention and final verification
+      # --------------------------------------------------
 
       - name: Upload security and testing reports
         if: ${{ always() }}
@@ -262,4 +293,9 @@ jobs:
       - name: Confirm successful security verification
         if: ${{ success() }}
         run: |
-          Write-Output "ThreatLens CI security and quality gates passed."
+          Write-Host "ThreatLens CI security and quality gates passed."
+          Write-Host "Dependency inventories independently verified."
+          Write-Host "Static security analysis passed."
+          Write-Host "Functional and security regression tests passed."
+          Write-Host "Application coverage requirements satisfied."
+          Write-Host "CI security evidence validation passed."

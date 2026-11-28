@@ -244,3 +244,26 @@ Goal: **detected tampering, inconsistency, or incomplete processing must never y
 - [ ] Verify cross-platform reproducibility (beyond Windows)
 - [ ] Foundational MVP release preparation
 - [ ] Use the residual-risk roadmap as the entry point for future agentic and AI security controls
+
+TL-CI-001
+Open
+
+Incomplete Dependency Audit Evidence
+
+Proposed severityMedium
+CategorySoftware composition analysis / CI security assurance
+DescriptionThe bootstrap dependency audit returns a successful exit code despite reporting zero assessed dependencies.
+Potential impactIncomplete security assessments may be incorrectly accepted as successful.
+Compensating controlsIndependent installed runtime and development environment audits, explicit installer version verification, and hash-verified dependency installation.
+Root causeUnder investigation.
+Proposed remediationCorrect audit configuration and implement independent security evidence completeness validation.
+
+Phase 1D.2D — Dedicated CI Security Validation
+
+Introduced a dedicated CI security validation module to separate security policy enforcement from workflow orchestration. This architectural decision supports separation of concerns, maintainability, defense in depth, least-privilege workflow execution, and DevSecOps practices.
+
+Independent evidence validation was introduced following the discovery of an incomplete dependency audit that returned a successful exit code despite assessing zero packages.
+
+Initial security assessments identified potentially unsafe XML parsing and unsupported development dependency lock syntax. Both issues are undergoing remediation before integration into the hosted CI pipeline.
+
+Status: Security hardening in progress.
