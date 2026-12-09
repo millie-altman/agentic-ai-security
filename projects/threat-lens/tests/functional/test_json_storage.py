@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from src.storage.json_storage import (
+from src.storage import (
     JSONStorage,
     StorageError,
 )

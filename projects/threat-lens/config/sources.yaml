@@ -20,7 +20,7 @@ sources:
   nvd:
     name: "National Vulnerability Database"
     organization: "National Institute of Standards and Technology"
-    enabled: false
+    enabled: true
     type: api
     category: vulnerability_intelligence
     trust_level: high
@@ -32,11 +32,35 @@ sources:
   cisa_advisories:
     name: "CISA Cybersecurity Advisories"
     organization: "Cybersecurity and Infrastructure Security Agency"
-    enabled: false
+    enabled: true
     type: rss
     category: threat_intelligence
     trust_level: high
     url: "https://www.cisa.gov/cybersecurity-advisories/all.xml"
     allowed_hosts:
       - "www.cisa.gov"
+    authentication_required: false
+
+  first_epss:
+    name: "FIRST EPSS"
+    organization: "Forum of Incident Response and Security Teams"
+    enabled: true
+    type: api
+    category: vulnerability_enrichment
+    trust_level: high
+    url: "https://api.first.org/data/v1/epss"
+    allowed_hosts:
+      - "api.first.org"
+    authentication_required: false
+
+  talos_news:
+    name: "Cisco Talos Blog"
+    organization: "Cisco"
+    enabled: true
+    type: rss
+    category: cybersecurity_news
+    trust_level: medium
+    url: "https://blog.talosintelligence.com/rss/"
+    allowed_hosts:
+      - "blog.talosintelligence.com"
     authentication_required: false

@@ -6,7 +6,9 @@
 **Status:** Release preparation | Phase 1  
 **Project:** Agentic AI Security Lab · Cyber Grad Chronicles
 
-ThreatLens is designed to automate the collection, verification, analysis, and reporting of cyber threat intelligence. The initial implementation establishes a deterministic, security-tested collection pipeline before introducing LLMs, autonomous agents, or automated publishing. AI execution is disabled in v0.1.0.
+ThreatLens collects, verifies, and displays cyber threat intelligence. The local Research page can also produce a supervised AI assessment of a topic and selected records.
+
+The dashboard displays the latest intelligence snapshot. Research supports topics, CVEs, record selection, and cited assessments. Reports provides drafting, Human Review handles decisions and revisions, and Publishing records publication confirmed by the operator.
 
 ## Original project proposal
 
@@ -60,16 +62,17 @@ Hosted assessment baseline: November 28, 2026. Historical live results are not c
 
 ```mermaid
 flowchart LR
-    C[CISA KEV] -->|HTTPS| A[Secure collector]
+    C[CISA KEV, NVD and authorized feeds] -->|HTTPS| A[Secure collectors]
     A --> V[Schema validation]
     V --> N[Normalize and verify]
-    N --> D[Deduplicate and verify]
+    N --> E[Match FIRST EPSS and KEV by CVE]
+    E --> D[Deduplicate and verify]
     D --> S[JSON snapshots and SHA-256]
     S --> R[Reload and verify]
     R --> O[Collection summary]
 ```
 
-`main.py` orchestrates the pipeline. Configuration authorizes sources and sets resource limits. The application treats external content as data, not instructions. See [architecture](docs/architecture.md) for the full system and CI design.
+`main.py` starts the collection workflow in `src/workflow.py`. Configuration authorizes sources and sets resource limits. The application treats external content as data. See [architecture](docs/architecture.md) for the full system and CI design.
 
 ## Proposed agentic architecture
 
@@ -100,28 +103,28 @@ This is a target architecture, not an operational agent workflow. Citation check
 | Source | Intelligence type | Status |
 |---|---|---|
 | [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Known exploited vulnerabilities | Enabled |
-| [NIST NVD](https://nvd.nist.gov) | CVEs and vulnerability metadata | Configured, disabled |
-| CISA cybersecurity advisories | Advisories and RSS | Configured, disabled |
+| [NIST NVD](https://nvd.nist.gov/developers/vulnerabilities) | Recent CVEs and available CVSS base metrics | Enabled |
+| [CISA cybersecurity advisories](https://www.cisa.gov/cybersecurity-advisories/all.xml) | Advisories | Enabled |
 | [MITRE ATT&CK](https://attack.mitre.org) | Adversary tactics and techniques | Proposed |
-| [FIRST EPSS](https://www.first.org/epss/) | Exploitation probability | Proposed |
+| [FIRST EPSS](https://www.first.org/epss/api) | 30-day exploitation probability, percentile and scoring date | Enabled as CVE enrichment |
 | [AlienVault OTX](https://otx.alienvault.com) | Community intelligence | Proposed |
 | [Microsoft Security Blog](https://www.microsoft.com/en-us/security/blog/) | Threat research and advisories | Proposed |
 | [Google Threat Intelligence](https://cloud.google.com/blog/topics/threat-intelligence) | Threat actors and campaigns | Proposed |
 | [BleepingComputer](https://www.bleepingcomputer.com) | Cybersecurity news | Proposed |
 | [The Hacker News](https://thehackernews.com) | Emerging events | Proposed |
-| [Cisco Talos](https://blog.talosintelligence.com) | Technical threat research | Proposed |
+| [Cisco Talos](https://blog.talosintelligence.com/rss/) | Security news and research | Enabled |
 
 Source reputation does not establish the truth of individual claims. Proposed sources require authorization and validation before integration.
 
 ## Technology stack
 
-**Implemented:** Python 3.12.10, HTTPX, Pydantic, PyYAML, JSON, SHA-256, pytest, RESPX, coverage.py/pytest-cov, Bandit, pip-audit, pip-tools, defusedxml, Git and GitHub Actions.
+**Implemented:** Python 3.12.10, FastAPI, Uvicorn, Next.js, React, HTTPX, Pydantic, PyYAML, JSON, SHA-256, pytest, RESPX, coverage.py/pytest-cov, Bandit, pip-audit, pip-tools, defusedxml, Git and GitHub Actions.
 
-**Planned or optional:** Feedparser-based RSS collection (dependency present, collector not operational), OpenAI API or alternative LLM provider, LangGraph, SQLite, Streamlit, ChromaDB, n8n, Docker and AWS. HTTPX was selected instead of the originally considered Requests client.
+Research uses the OpenAI Responses API through the hash-locked Python SDK. RSS and Atom collection uses feedparser and defusedxml.
 
 ## Getting started
 
-The verified environment is Windows with PowerShell and Python 3.12.10. Run from the ThreatLens directory after cloning the repository and checking out the intended revision. No LLM API key is required.
+The verified environment is Windows with PowerShell and Python 3.12.10. Run from the ThreatLens directory after cloning the repository and checking out the intended revision. Collection setup requires no LLM API key.
 
 ```powershell
 git clone https://github.com/millie-altman/agentic-ai-security.git
@@ -137,19 +140,59 @@ $python = '.\.venv\Scripts\python.exe'
 Confirm the interpreter is exactly 3.12.10 before installing. Install the bootstrap lock first, then choose the runtime or development lock in a fresh environment.
 
 ```powershell
-& $python -m pip install --require-hashes --no-cache-dir --only-binary=:all: -r requirements-bootstrap-lock.txt
-& $python -m pip install --require-hashes --no-cache-dir --only-binary=:all: -r requirements-lock.txt
+& $python -m pip install --require-hashes --no-cache-dir --only-binary=:all: -r docs/requirements-bootstrap-lock.txt
+& $python -m pip install --require-hashes --no-cache-dir --only-binary=:all: -r docs/requirements-lock.txt
 & $python -m pip check
 & $python main.py
 ```
 
-Stop if any command fails. The run requires network access to the authorized CISA endpoint and writable local data directories. Review `config/sources.yaml` and `config/settings.yaml`; `.env.example` is currently empty because no secrets are required. Do not commit credentials or generated snapshots.
+Collection requires network access to the enabled entries in `config/sources.yaml` and writable local data directories. Set `NVD_API_KEY` in the environment or in `.env` to opt in to authenticated NVD requests. The environment takes precedence, and an empty key uses the public quota. FIRST EPSS and the feeds require no keys. Keep credentials and generated snapshots out of Git.
 
-Outputs are validated catalog snapshots in `data/raw/`, normalized snapshots in `data/processed/`, SHA-256 sidecars and a terminal summary. Raw snapshots are serialized validated data, not original HTTP bytes.
+The CLI saves the validated CISA KEV catalog when available in `data/raw/`, and normalized records in `data/processed/`, with SHA-256 sidecars. A source failure is logged and a run with usable records can complete as `PARTIAL`. If KEV is unavailable and no other record source returns data, the previous snapshot stays available. Raw snapshots contain serialized validated data.
+
+### Local dashboard
+
+From `projects/threat-lens`, activate the Python virtual environment with either lock installed as described above. With Node.js 22 or newer available, run:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+npm ci --ignore-scripts
+npm run dev
+```
+
+Open [the dashboard](http://127.0.0.1:3000). The command runs Next.js on port 3000 and FastAPI on port 8000, both bound to `127.0.0.1`. Set `PORT` and `UVICORN_PORT` before starting to change the respective ports. Press Ctrl+C to stop both. The API exposes `GET /health` and `GET /intelligence` with optional `q`, `source`, `limit`, and `offset` parameters.
+
+To refresh data, run `python main.py` in another activated terminal and reload the browser. The dashboard can run offline against existing snapshots. Missing scores display as **Unavailable**, and KEV shows **Listed** or **Unlisted** only when catalog evidence supports that status.
+
+The dashboard lives in `frontend/app/` and the API in `src/api.py`. The CLI calls `src/workflow.py`, which uses `src/collectors/`, `src/normalizers/`, `src/schemas/`, and `src/storage.py`. Local snapshots and generated reports live under `data/`. The Python requirements and hash locks live under `docs/`. Use `npm run build` to check the frontend build.
+
+### Run research
+
+Set `OPENAI_API_KEY` and `OPENAI_MODEL` in ThreatLens's existing `.env` file. Use a model your API project can access that supports Responses Structured Outputs. Process environment values take precedence. The server reads settings on first use and reuses its client. Restart it after changing credentials or the model. Set `ai.enabled: false` in `config/settings.yaml` to disable research.
+
+Open **Research** in the dashboard. Enter a topic of up to 500 characters, select up to eight records, or use both. Starting research sends the topic and bounded excerpts from the matched public-source records to OpenAI. A topic with no local match can still return a general assessment, with the evidence gap shown. The collection pipeline and Intelligence dashboard work without OpenAI credentials.
+
+Results show source-reported facts separately from model assessments. Citation links point to the verified snapshot's authorized source URLs. The application validates citation identifiers, and the cited text still needs human review for what the source actually supports. Each completed run is saved as `data/research/<research-id>.json` with a SHA-256 sidecar.
+
+### Write and revise articles
+
+Open **Reports**. Select saved research and use **Generate Article from Existing Research**, or enter one or more comma- or space-separated CVEs, a topic, or both and use **Research & Write**. Choose a technical brief, executive summary, or public article and optionally enter writing instructions. A combined request reuses matching validated research from the current snapshot when available.
+
+Use **Manual Editing** to edit or save a local revision, or enter feedback and explicitly select **Request AI Edits**. Saves create new draft revisions with a reference to the previous draft. The Markdown and checked metadata live in `data/articles/drafts/`.
+
+### Review and record publication
+
+Open **Human Review**, select a draft, and preview its Markdown. Approve the saved revision or reject it with optional feedback. Manual changes create a new revision and revoke an earlier approval. Rejected articles need a new revision before approval. Review history preserves decisions, feedback and content hashes. Only **Request AI Revision** can use API credits in this review workflow.
+
+Approval binds the revision to the SHA-256 of its exact UTF-8 Markdown bytes and writes the finished file to `data/articles/finished/<article-id>.md`. An existing destination or duplicate approved hash blocks the operation. Copy and download are available from the preview. A failed integrity check blocks export and publication in the review dashboard.
+
+After you publish the approved Markdown externally, open **Publishing**, select the finished article, confirm that you published those exact bytes, and select **Mark as Published**. The application moves the checked file to `data/articles/published/<article-id>.md`. You can record the external HTTPS URL and date. This operation records work you completed outside ThreatLens. It performs no network publishing.
+
+The Reports switch enables or disables new AI requests across Research and Reports. You can still open and manually edit drafts while AI is disabled. The server accepts up to 20 explicit AI requests and reserves up to 30 provider call slots per UTC day. A combined operation reserves two slots if it needs new research. Provider-reported tokens, including tokens from rejected outputs if reported, appear in Reports. Failed requests still consume their reservations. The server rejects reused request IDs and identical submissions within 60 seconds. In-progress requests are allowed to finish when the switch changes.
 
 ### Development verification
 
-In a separate fresh Python 3.12.10 environment, install the bootstrap lock as above and use `requirements-dev-lock.txt` instead of the runtime lock.
+In a separate fresh Python 3.12.10 environment, install the bootstrap lock as above and use `docs/requirements-dev-lock.txt` for development dependencies.
 
 ```powershell
 & $python -m pip check
@@ -173,12 +216,12 @@ The [ThreatLens CI workflow](../../.github/workflows/threatlens-ci.yml) provisio
 | Malformed or poisoned data | Strict parsing, schemas, provenance and integrity checks; cross-source verification planned |
 | Duplicate or stale intelligence | Deterministic deduplication and timestamps; freshness policy planned |
 | Dependency compromise | Hash locks, pinned CI actions, vulnerability audits; residual supply-chain risk remains |
-| Indirect prompt injection and excessive agency | AI disabled; future instruction isolation, restricted tools and approval gates |
-| Hallucinations and false attribution | Future evidence-backed claims, citations and uncertainty labels |
-| API abuse | Collection resource bounds; future token and agent budgets |
+| Indirect prompt injection and excessive agency | Research separates instructions from external data and grants the model zero tools |
+| Hallucinations and false attribution | Source excerpts appear separately from model judgments, with checked citation IDs and uncertainty labels |
+| API abuse | Bounded collection and research requests, output token limits, timeouts and retries |
 | Sensitive data exposure | Ignored secrets and sanitized errors; future output filtering |
 
-Current limitations include one operational source, no cross-source correlation, no strict end-to-end collection deadline, no network-level egress enforcement, no transactional multi-file persistence, and no authenticated snapshot or CI report provenance. The application assumes a trusted operator and environment. CI is Windows-only and its test baseline counts tests rather than authenticating individual test identities. Policy flags are not all active enforcement mechanisms. No production deployment or AI security evaluation has been completed.
+Collection limits NVD to one page of 250 CVEs published in the previous 24 hours and each RSS feed to 40 items dated within 14 days. CVE enrichment uses exact identifier matching. Historical correlation, cross-source claim verification, and coordinated rate limits across separate CLI runs remain future work. The project assumes a trusted local workstation and has no strict end-to-end collection deadline, network-level egress enforcement, transactional multi-file persistence, or authenticated snapshot or CI report provenance.
 
 ## Development roadmap
 
@@ -187,13 +230,13 @@ Current limitations include one operational source, no cross-source correlation,
 - [x] CISA KEV integration, structured JSON normalization, timestamps and deduplication
 - [x] Secure persistence, integrity verification and threat modeling
 - [x] Dependency governance and CI/CD security engineering
-- [ ] NVD and RSS integration (deferred beyond v0.1.0)
+- [x] NVD, FIRST EPSS, CISA advisories and approved RSS integration
 - [ ] Release documentation, final verification, pull request and v0.1.0 release
 
 ### Phase 2 — AI analysis
-- [ ] Connect LLM API and extend structured schemas for AI outputs
+- [x] Connect the Responses API and validate structured research output
 - [ ] Incident summarization, CVE/IOC/threat actor extraction
-- [ ] Source citations and uncertainty labels
+- [x] Research citations and uncertainty labels
 
 ### Phase 3 — Agentic workflows
 - [ ] LangGraph orchestration and specialized agents
@@ -207,7 +250,9 @@ Current limitations include one operational source, no cross-source correlation,
 - [ ] Hallucination and attribution evaluations, audit logging and API budgets
 
 ### Phase 5 — Dashboard and reporting
-- [ ] Streamlit dashboard, technical briefs and public summaries
+- [x] Local Next.js dashboard and read-only snapshot API
+- [x] Research form and cited results
+- [ ] Technical briefs and public summaries
 - [ ] Markdown/JSON report exports and review queue
 
 ### Phase 6 — Portfolio publication

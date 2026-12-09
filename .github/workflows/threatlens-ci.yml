@@ -111,7 +111,7 @@ jobs:
               --require-hashes `
               --no-cache-dir `
               --only-binary=:all: `
-              -r requirements-bootstrap-lock.txt
+              -r docs/requirements-bootstrap-lock.txt
 
       - name: Install development bootstrap dependencies
         run: |
@@ -119,12 +119,12 @@ jobs:
               --require-hashes `
               --no-cache-dir `
               --only-binary=:all: `
-              -r requirements-bootstrap-lock.txt
+              -r docs/requirements-bootstrap-lock.txt
 
       - name: Verify bootstrap installer versions
         run: |
           $expected = (
-              Get-Content requirements-bootstrap.txt -Raw
+              Get-Content docs/requirements-bootstrap.txt -Raw
           ).Trim() -replace "^pip==", ""
 
           $runtimeVersion = & $env:RUNTIME_PYTHON -c "import pip; print(pip.__version__)"
@@ -156,7 +156,7 @@ jobs:
               --require-hashes `
               --no-cache-dir `
               --only-binary=:all: `
-              -r requirements-lock.txt
+              -r docs/requirements-lock.txt
 
       - name: Install development dependencies
         run: |
@@ -164,7 +164,7 @@ jobs:
               --require-hashes `
               --no-cache-dir `
               --only-binary=:all: `
-              -r requirements-dev-lock.txt
+              -r docs/requirements-dev-lock.txt
 
       - name: Verify runtime dependency consistency
         run: |
@@ -182,7 +182,7 @@ jobs:
       - name: Audit bootstrap dependency lock
         run: |
           & $env:DEV_PYTHON -m pip_audit `
-              -r requirements-bootstrap-lock.txt `
+              -r docs/requirements-bootstrap-lock.txt `
               --require-hashes `
               --disable-pip `
               --strict `
@@ -192,7 +192,7 @@ jobs:
       - name: Audit runtime dependency lock
         run: |
           & $env:DEV_PYTHON -m pip_audit `
-              -r requirements-lock.txt `
+              -r docs/requirements-lock.txt `
               --require-hashes `
               --disable-pip `
               --strict `
@@ -202,7 +202,7 @@ jobs:
       - name: Audit development dependency lock
         run: |
           & $env:DEV_PYTHON -m pip_audit `
-              -r requirements-dev-lock.txt `
+              -r docs/requirements-dev-lock.txt `
               --require-hashes `
               --disable-pip `
               --strict `

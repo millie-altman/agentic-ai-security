@@ -3,6 +3,7 @@
 .venv/
 venv/
 env/
+!/.python-version
 
 # Environment variables and secrets
 .env
@@ -27,6 +28,14 @@ build/
 # Local intelligence data
 data/raw/
 data/processed/
+data/research/
+data/articles/**
+!data/articles/drafts/
+!data/articles/drafts/.gitkeep
+!data/articles/finished/
+!data/articles/finished/.gitkeep
+!data/articles/published/
+!data/articles/published/.gitkeep
 
 # Databases
 *.db
@@ -34,8 +43,10 @@ data/processed/
 *.sqlite3
 
 # Generated reports
-reports/*
-!reports/.gitkeep
+/data/reports/*
+!/data/reports/.gitkeep
+/reports/
+/ci-artifacts/
 
 # Logs
 logs/
@@ -57,3 +68,15 @@ Thumbs.db
 .coverage.*
 htmlcov/
 coverage.xml
+
+# Credentials
+.env
+.env.*
+!.env.example
+
+# Local agent outputs
+output/
+
+# Local dashboard dependencies and build outputs
+node_modules/
+.next/

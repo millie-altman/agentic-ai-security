@@ -18,11 +18,13 @@ import tempfile
 
 from datetime import datetime, timezone
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from pydantic import TypeAdapter, ValidationError
 
 from src.config_loader import PROJECT_ROOT
+from src.schemas.research import ResearchResult
+from src.schemas.writing import Draft
 
 from src.schemas.intelligence import (
     CISACatalog,
@@ -392,3 +394,68 @@ class JSONStorage:
             raise StorageError(
                 "Stored intelligence failed validation."
             ) from exc
+
+    def save_research(self, result: ResearchResult) -> Path:
+        directory = self.data_directory / "research"
+        if directory.resolve() != directory:
+            raise StorageError("Unexpected research directory.")
+        try:
+            directory.mkdir(exist_ok=True)
+        except OSError as exc:
+            raise StorageError("Unable to initialize research storage.") from exc
+        path = directory / f"{result.research_id}.json"
+        return self._save_json(path, result.model_dump(mode="json"))
+
+    def load_research(self, research_id: UUID) -> ResearchResult:
+        path = self.data_directory / "research" / f"{research_id}.json"
+        payload = self._load_json(path)
+        try:
+            result = ResearchResult.model_validate(payload)
+        except ValidationError as exc:
+            raise StorageError("Stored research failed validation.") from exc
+        if result.research_id != research_id:
+            raise StorageError("Stored research identifier does not match.")
+        return result
+
+    def recent_ids(self, category: str, limit: int | None = 50) -> list[UUID]:
+        directory = self.data_directory / ("research" if category == "research" else "articles/drafts")
+        if directory.resolve() != directory:
+            raise StorageError("Unexpected local workspace path.")
+        paths = sorted(
+            (path for path in directory.glob("*.json") if re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", path.stem)
+             and not path.is_symlink()),
+            key=lambda path: path.stat().st_mtime_ns,
+            reverse=True,
+        )
+        return [UUID(path.stem) for path in paths[:limit]]
+
+    def save_draft(self, draft: Draft) -> None:
+        directory = self.data_directory / "articles" / "drafts"
+        if directory.resolve() != directory:
+            raise StorageError("Unexpected draft directory.")
+        directory.mkdir(parents=True, exist_ok=True)
+        markdown_path = directory / f"{draft.draft_id}.md"
+        metadata_path = markdown_path.with_suffix(".json")
+        if any(path.exists() or path.is_symlink() for path in (
+            markdown_path, metadata_path, metadata_path.with_suffix(".sha256"),
+        )):
+            raise StorageError("Draft revision already exists.")
+        with markdown_path.open("xb") as file:
+            file.write(draft.markdown.encode("utf-8"))
+        self._save_json(metadata_path, draft.model_dump(mode="json"))
+
+    def load_draft(self, draft_id: UUID) -> Draft:
+        directory = self.data_directory / "articles" / "drafts"
+        path = directory / f"{draft_id}.json"
+        if directory.resolve() != directory or any(item.is_symlink() for item in (
+            path, path.with_suffix(".sha256"), path.with_suffix(".md"),
+        )):
+            raise StorageError("Unexpected draft path.")
+        try:
+            draft = Draft.model_validate(self._load_json(path))
+        except ValidationError as exc:
+            raise StorageError("Stored draft failed validation.") from exc
+        saved_markdown = self._read_bounded(path.with_suffix(".md"), 56000)
+        if draft.draft_id != draft_id or saved_markdown != draft.markdown.encode("utf-8"):
+            raise StorageError("Draft revision failed integrity verification.")
+        return draft

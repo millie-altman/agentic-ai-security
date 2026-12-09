@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from src.processing.normalizer import IntelligenceNormalizer
+from src.normalizers.normalizer import IntelligenceNormalizer
 
 from src.schemas.intelligence import (
     CISACatalog,

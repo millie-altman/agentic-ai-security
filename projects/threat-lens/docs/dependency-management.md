@@ -31,15 +31,15 @@ ThreatLens separates packaging infrastructure, application dependencies, and dev
 | File | Responsibility |
 |---|---|
 | .python-version | Documents the tested Python version |
-| requirements-bootstrap.txt | Pinned packaging infrastructure |
-| requirements-bootstrap-lock.txt | Resolved bootstrap package and artifact hashes |
-| requirements.txt | Pinned direct runtime dependencies |
-| requirements-lock.txt | Resolved runtime dependencies and artifact hashes |
-| requirements-dev.txt | Pinned direct development dependencies |
-| requirements-dev-lock.txt | Resolved development dependencies and artifact hashes |
-| constraints-baseline.txt | Previously verified dependency versions |
+| docs/requirements-bootstrap.txt | Pinned packaging infrastructure |
+| docs/requirements-bootstrap-lock.txt | Resolved bootstrap package and artifact hashes |
+| docs/requirements.txt | Pinned direct runtime dependencies |
+| docs/requirements-lock.txt | Resolved runtime dependencies and artifact hashes |
+| docs/requirements-dev.txt | Pinned direct development dependencies |
+| docs/requirements-dev-lock.txt | Resolved development dependencies and artifact hashes |
+| docs/constraints-baseline.txt | Previously verified dependency versions |
 
-### Dependency Inventory
+### November 25 dependency inventory
 
 | Dependency category | Direct packages | Resolved packages | Hash entries |
 |---|---:|---:|---:|
@@ -50,6 +50,12 @@ ThreatLens separates packaging infrastructure, application dependencies, and dev
 Total artifact hash entries across all lock files: 997.
 
 Package and hash counts overlap between lock files and do not represent unique artifacts across the entire project.
+
+Feed collection uses the existing feedparser dependency. The existing defusedxml pin and hashes are also included in the runtime lock so deployed collectors use the same hardened XML parser as development and CI.
+
+Research uses the OpenAI Python SDK 2.54.0 with the project's existing HTTPX transport. Its new runtime and development wheel pins are hash-verified for Windows and Python 3.12. The native jiter wheel is pinned for Windows x64. The existing hosted workflow audits both updated locks and installed environments.
+
+The local dashboard adds exact pins for FastAPI and Uvicorn to both Python locks along with their new dependencies. These additions use SHA-256 hashes for the resolved universal wheels. Existing dependency pins and hashes are retained. The Next.js and React dependency tree is locked in `package-lock.json`. Install it with `npm ci --ignore-scripts` and audit it with `npm audit`. The hosted Python workflow continues to audit the Python locks and environments.
 
 ## 4. Dependency Resolution Environment
 
@@ -78,33 +84,33 @@ python -m piptools compile `
     --generate-hashes `
     --allow-unsafe `
     --resolver=backtracking `
-    --output-file requirements-bootstrap-lock.txt `
-    requirements-bootstrap.txt
+    --output-file docs/requirements-bootstrap-lock.txt `
+    docs/requirements-bootstrap.txt
 ```
 
 ### Runtime Lock Generation
 
 ```powershell
 python -m piptools compile `
-    --constraint constraints-baseline.txt `
+    --constraint docs/constraints-baseline.txt `
     --generate-hashes `
     --allow-unsafe `
     --resolver=backtracking `
-    --output-file requirements-lock.txt `
-    requirements.txt
+    --output-file docs/requirements-lock.txt `
+    docs/requirements.txt
 ```
 
 ### Development Lock Generation
 
 ```powershell
 python -m piptools compile `
-    --constraint constraints-baseline.txt `
-    --constraint requirements-lock.txt `
+    --constraint docs/constraints-baseline.txt `
+    --constraint docs/requirements-lock.txt `
     --generate-hashes `
     --allow-unsafe `
     --resolver=backtracking `
-    --output-file requirements-dev-lock.txt `
-    requirements-dev.txt
+    --output-file docs/requirements-dev-lock.txt `
+    docs/requirements-dev.txt
 ```
 
 Execute these commands using the designated dependency resolution environment.
@@ -131,7 +137,7 @@ python -m pip install `
     --require-hashes `
     --no-cache-dir `
     --only-binary=:all: `
-    -r requirements-bootstrap-lock.txt
+    -r docs/requirements-bootstrap-lock.txt
 ```
 
 Verify the installer version:
@@ -149,7 +155,7 @@ python -m pip install `
     --require-hashes `
     --no-cache-dir `
     --only-binary=:all: `
-    -r requirements-lock.txt
+    -r docs/requirements-lock.txt
 ```
 
 ### Development Installation
@@ -161,7 +167,7 @@ python -m pip install `
     --require-hashes `
     --no-cache-dir `
     --only-binary=:all: `
-    -r requirements-dev-lock.txt
+    -r docs/requirements-dev-lock.txt
 ```
 
 ### Dependency Consistency Verification
@@ -260,19 +266,19 @@ Execute dependency audits using the verified development environment.
 ### Bootstrap Lock Audit
 
 ```powershell
-python -m pip_audit -r requirements-bootstrap-lock.txt --require-hashes --strict
+python -m pip_audit -r docs/requirements-bootstrap-lock.txt --require-hashes --strict
 ```
 
 ### Runtime Lock Audit
 
 ```powershell
-python -m pip_audit -r requirements-lock.txt --require-hashes --strict
+python -m pip_audit -r docs/requirements-lock.txt --require-hashes --strict
 ```
 
 ### Development Lock Audit
 
 ```powershell
-python -m pip_audit -r requirements-dev-lock.txt --require-hashes --strict
+python -m pip_audit -r docs/requirements-dev-lock.txt --require-hashes --strict
 ```
 
 ### Installed Environment Audit

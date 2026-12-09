@@ -8,6 +8,7 @@ httpx==0.28.1
 
 # RSS and Atom feed collection
 feedparser==6.0.14
+defusedxml==0.7.1
 
 # Intelligence schemas and validation
 pydantic==2.14.4
@@ -20,3 +21,10 @@ python-dotenv==1.2.4
 
 # YAML configuration management
 PyYAML==6.0.4
+
+# Local dashboard API and server
+fastapi==0.166.0
+uvicorn==0.56.0
+
+# Shared OpenAI Responses client
+openai==2.54.0

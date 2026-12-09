@@ -13,6 +13,7 @@ import pytest
 import respx
 
 import main as app
+from src import workflow
 
 from src.config_loader import ConfigurationError
 
@@ -20,9 +21,9 @@ from src.collectors.cisa_collector import CollectionError
 
 from src.schemas.intelligence import CISACatalog
 
-from src.processing.normalizer import IntelligenceNormalizer
+from src.normalizers.normalizer import IntelligenceNormalizer
 
-from src.storage.json_storage import (
+from src.storage import (
     JSONStorage,
     StorageError,
 )
@@ -58,9 +59,10 @@ def sample_catalog():
 def isolated_storage(tmp_path, monkeypatch):
 
     storage = JSONStorage(tmp_path / "data")
+    monkeypatch.setattr(workflow, "load_sources", lambda: {})
 
     monkeypatch.setattr(
-        app,
+        workflow,
         "JSONStorage",
         lambda: storage,
     )
@@ -141,7 +143,7 @@ def test_valid_normalization(normalized_data):
 
     catalog, records, collected_at = normalized_data
 
-    app.verify_normalized_records(
+    workflow.verify_normalized_records(
         catalog,
         records,
         collected_at,
@@ -155,7 +157,7 @@ def test_empty_normalization(normalized_data):
     catalog.count = 0
     catalog.vulnerabilities = []
 
-    app.verify_normalized_records(
+    workflow.verify_normalized_records(
         catalog,
         [],
         collected_at,
@@ -173,7 +175,7 @@ def test_unexpected_normalized_cve(normalized_data):
         match="Unexpected normalized CVE",
     ):
 
-        app.verify_normalized_records(
+        workflow.verify_normalized_records(
             catalog,
             records,
             collected_at,
@@ -202,7 +204,7 @@ def test_duplicate_normalized_cve(normalized_data):
         match="Duplicate normalized CVE",
     ):
 
-        app.verify_normalized_records(
+        workflow.verify_normalized_records(
             catalog,
             records,
             collected_at,
@@ -228,7 +230,7 @@ def test_inconsistent_source_identifiers(normalized_data):
         match="Source catalog",
     ):
 
-        app.verify_normalized_records(
+        workflow.verify_normalized_records(
             catalog,
             records,
             collected_at,
@@ -246,7 +248,7 @@ def test_normalized_record_identity_mismatch(normalized_data):
         match="record identity mismatch",
     ):
 
-        app.verify_normalized_records(
+        workflow.verify_normalized_records(
             catalog,
             records,
             collected_at,
@@ -280,7 +282,7 @@ def test_source_provenance_mismatch(
         match="source provenance mismatch",
     ):
 
-        app.verify_normalized_records(
+        workflow.verify_normalized_records(
             catalog,
             records,
             collected_at,
@@ -317,7 +319,7 @@ def test_normalized_content_mismatch(
         match="intelligence field mismatch",
     ):
 
-        app.verify_normalized_records(
+        workflow.verify_normalized_records(
             catalog,
             records,
             collected_at,
@@ -328,7 +330,7 @@ def test_valid_deduplication(normalized_data):
 
     _, records, _ = normalized_data
 
-    app.verify_deduplicated_records(
+    workflow.verify_deduplicated_records(
         records + records,
         records,
     )
@@ -336,7 +338,7 @@ def test_valid_deduplication(normalized_data):
 
 def test_empty_deduplication():
 
-    app.verify_deduplicated_records([], [])
+    workflow.verify_deduplicated_records([], [])
 
 
 def test_deduplication_dropped_record(normalized_data):
@@ -348,7 +350,7 @@ def test_deduplication_dropped_record(normalized_data):
         match="record identity mismatch",
     ):
 
-        app.verify_deduplicated_records(
+        workflow.verify_deduplicated_records(
             records,
             [],
         )
@@ -363,7 +365,7 @@ def test_deduplication_duplicate_identifiers(normalized_data):
         match="Duplicate identifiers",
     ):
 
-        app.verify_deduplicated_records(
+        workflow.verify_deduplicated_records(
             records,
             records + records,
         )
@@ -381,7 +383,7 @@ def test_deduplication_unexpected_identifier(normalized_data):
         match="record identity mismatch",
     ):
 
-        app.verify_deduplicated_records(
+        workflow.verify_deduplicated_records(
             records,
             [modified],
         )
@@ -399,7 +401,7 @@ def test_deduplication_modified_content(normalized_data):
         match="record content mismatch",
     ):
 
-        app.verify_deduplicated_records(
+        workflow.verify_deduplicated_records(
             records,
             [modified],
         )
@@ -416,7 +418,7 @@ def test_deduplication_latest_record_verified(normalized_data):
     newer.source.collected_at += timedelta(seconds=1)
     newer.description = "Updated intelligence."
 
-    app.verify_deduplicated_records(
+    workflow.verify_deduplicated_records(
         [older, newer],
         [newer],
     )
@@ -426,7 +428,7 @@ def test_deduplication_latest_record_verified(normalized_data):
         match="record content mismatch",
     ):
 
-        app.verify_deduplicated_records(
+        workflow.verify_deduplicated_records(
             [older, newer],
             [older],
         )
@@ -441,7 +443,7 @@ def test_deduplication_timestamp_tie(normalized_data):
     second = first.model_copy(deep=True)
     second.description = "Conflicting intelligence."
 
-    app.verify_deduplicated_records(
+    workflow.verify_deduplicated_records(
         [first, second],
         [first],
     )
@@ -454,7 +456,7 @@ def test_pipeline_deduplication_failure(
 ):
 
     monkeypatch.setattr(
-        app.IntelligenceDeduplicator,
+        workflow.IntelligenceDeduplicator,
         "deduplicate",
         lambda self, records: [],
     )
@@ -464,7 +466,7 @@ def test_pipeline_deduplication_failure(
         match="record identity mismatch",
     ):
 
-        app.run_pipeline()
+        workflow.run_pipeline()
 
     assert not list(
         isolated_storage.raw_directory.glob("*.json")
@@ -488,7 +490,7 @@ def test_pipeline_in_place_mutation_rejected(
         return records
 
     monkeypatch.setattr(
-        app.IntelligenceDeduplicator,
+        workflow.IntelligenceDeduplicator,
         "deduplicate",
         malicious_deduplication,
     )
@@ -498,7 +500,7 @@ def test_pipeline_in_place_mutation_rejected(
         match="record content mismatch",
     ):
 
-        app.run_pipeline()
+        workflow.run_pipeline()
 
     assert not list(
         isolated_storage.processed_directory.glob("*.json")
@@ -534,7 +536,7 @@ def test_raw_catalog_content_mismatch(
         match="Raw catalog round-trip",
     ):
 
-        app.run_pipeline()
+        workflow.run_pipeline()
 
 
 def test_processed_same_count_content_mismatch(
@@ -564,7 +566,7 @@ def test_processed_same_count_content_mismatch(
         match="Processed intelligence",
     ):
 
-        app.run_pipeline()
+        workflow.run_pipeline()
 
 
 def test_raw_storage_failure_prevents_success(

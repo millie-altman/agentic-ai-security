@@ -6,7 +6,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 import pytest
 
-from src.processing.deduplicator import IntelligenceDeduplicator
+from src.normalizers.deduplicator import IntelligenceDeduplicator
 
 from src.schemas.intelligence import (
     IntelligenceRecord,

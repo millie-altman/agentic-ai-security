@@ -1,17 +1,24 @@
 
 """Automated tests for ThreatLens application orchestration."""
 
+import asyncio
+from datetime import datetime, timezone
+from email.utils import format_datetime
+
 import pytest
 import respx
 import httpx
 
 import main as app
+from src import workflow
+from src.config_loader import get_source
+from src.api import create_app
 
 from src.config_loader import ConfigurationError
 
 from src.collectors.cisa_collector import CollectionError
 
-from src.storage.json_storage import (
+from src.storage import (
     JSONStorage,
     StorageError,
 )
@@ -49,7 +56,7 @@ def isolated_storage(tmp_path, monkeypatch):
     storage = JSONStorage(tmp_path / "data")
 
     monkeypatch.setattr(
-        app,
+        workflow,
         "JSONStorage",
         lambda: storage,
     )
@@ -80,7 +87,7 @@ def test_successful_pipeline(
     mocked_source,
 ):
 
-    result = app.run_pipeline()
+    result = workflow.run_pipeline()
 
     assert result["status"] == "SUCCESS"
     assert result["records_collected"] == 1
@@ -91,12 +98,94 @@ def test_successful_pipeline(
     assert result["integrity_verified"] is True
 
 
+def test_pipeline_snapshot_is_available_to_dashboard(isolated_storage, mocked_source):
+    summary = workflow.run_pipeline()
+
+    async def get_snapshot():
+        transport = httpx.ASGITransport(app=create_app(isolated_storage.data_directory))
+        async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as client:
+            return await client.get("/intelligence")
+
+    response = asyncio.run(get_snapshot())
+    assert response.status_code == 200
+    data = response.json()
+    assert data["snapshot"] == summary["processed_snapshot"]
+    assert data["total"] == data["matched"] == 1
+    assert data["records"][0]["cve_id"] == "CVE-2026-12345"
+
+
+@pytest.mark.parametrize("failed", [None, "cisa_kev", "first_epss", "nvd"])
+def test_full_collection_saves_available_sources_with_enrichment(
+    isolated_storage, mocked_source, sample_catalog, monkeypatch, failed,
+):
+    monkeypatch.setenv("NVD_API_KEY", "")
+    monkeypatch.setattr(workflow, "load_sources", lambda: {
+        source: get_source(source) for source in ("nvd", "first_epss", "cisa_advisories")
+    })
+    if failed == "cisa_kev":
+        mocked_source.get(get_source("cisa_kev")["url"]).respond(403)
+    else:
+        mocked_source.get(get_source("cisa_kev")["url"]).respond(json=sample_catalog)
+
+    nvd = mocked_source.get(get_source("nvd")["url"])
+    if failed == "nvd":
+        nvd.respond(403)
+    else:
+        nvd.respond(json={"vulnerabilities": [
+            {"cve": {"id": cve, "published": "2026-12-08T12:00:00Z", "descriptions": []}}
+            for cve in ("CVE-2026-12345", "CVE-2026-45678")
+        ]})
+    epss = mocked_source.get(get_source("first_epss")["url"])
+    if failed == "first_epss":
+        epss.respond(403)
+    else:
+        epss.respond(json={"status": "OK", "data": [
+            {"cve": "CVE-2026-12345", "epss": "0.34", "percentile": "0.8", "date": "2026-12-08"}
+        ]})
+    published = format_datetime(datetime.now(timezone.utc), usegmt=True)
+    mocked_source.get(get_source("cisa_advisories")["url"]).respond(
+        content=(
+            '<rss version="2.0"><channel><title>Advisories</title><item><title>New bulletin</title>'
+            f'<link>https://www.cisa.gov/advisory</link><pubDate>{published}</pubDate>'
+            '</item></channel></rss>'
+        ).encode(),
+        headers={"Content-Type": "application/rss+xml"},
+    )
+
+    summary = workflow.run_full_pipeline()
+    assert summary["status"] == ("PARTIAL" if failed else "SUCCESS")
+    records = isolated_storage.load_intelligence(
+        isolated_storage.processed_directory / summary["processed_snapshot"]
+    )
+    assert {record.source.source_id for record in records} == (
+        {"cisa_kev", "nvd", "cisa_advisories"} - {failed}
+    )
+    for record in records:
+        if record.cve_id == "CVE-2026-12345":
+            assert record.kev_listed is (None if failed == "cisa_kev" else True)
+            assert (record.epss.probability if record.epss else None) == (None if failed == "first_epss" else 0.34)
+        elif record.cve_id:
+            assert record.kev_listed is (None if failed == "cisa_kev" else False)
+            assert record.epss is None
+
+
+def test_full_collection_with_no_available_sources_preserves_snapshot(
+    isolated_storage, mocked_source, monkeypatch,
+):
+    previous = isolated_storage.save_intelligence([])
+    mocked_source.get(get_source("cisa_kev")["url"]).respond(403)
+    monkeypatch.setattr(workflow, "load_sources", lambda: {"nvd": {"enabled": False}})
+    with pytest.raises(CollectionError, match="No source returned intelligence"):
+        workflow.run_full_pipeline()
+    assert list(isolated_storage.processed_directory.glob("*.json")) == [previous]
+
+
 def test_pipeline_creates_snapshots(
     isolated_storage,
     mocked_source,
 ):
 
-    app.run_pipeline()
+    workflow.run_pipeline()
 
     assert len(
         list(isolated_storage.raw_directory.glob("*.json"))
@@ -120,7 +209,7 @@ def test_pipeline_execution_duration(
     mocked_source,
 ):
 
-    result = app.run_pipeline()
+    result = workflow.run_pipeline()
 
     assert result["duration_seconds"] >= 0
 
@@ -128,8 +217,10 @@ def test_pipeline_execution_duration(
 def test_successful_application_exit(
     isolated_storage,
     mocked_source,
+    monkeypatch,
     capsys,
 ):
+    monkeypatch.setattr(workflow, "load_sources", lambda: {})
 
     assert app.main() == 0
 
@@ -201,7 +292,7 @@ def test_processed_integrity_failure(
         match="Processed intelligence",
     ):
 
-        app.run_pipeline()
+        workflow.run_pipeline()
 
 
 def test_normalization_count_mismatch(
@@ -211,7 +302,7 @@ def test_normalization_count_mismatch(
 ):
 
     monkeypatch.setattr(
-        app.IntelligenceNormalizer,
+        workflow.IntelligenceNormalizer,
         "normalize_cisa_catalog",
         lambda self, catalog, collected_at=None: [],
     )
@@ -221,4 +312,4 @@ def test_normalization_count_mismatch(
         match="Normalization record count",
     ):
 
-        app.run_pipeline()
+        workflow.run_pipeline()

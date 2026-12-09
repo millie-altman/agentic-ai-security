@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from src.storage import json_storage
+from src import storage as json_storage
 
-from src.storage.json_storage import (
+from src.storage import (
     JSONStorage,
     StorageError,
 )

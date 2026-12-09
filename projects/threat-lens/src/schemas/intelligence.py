@@ -29,6 +29,7 @@ class IntelligenceType(str, Enum):
     VULNERABILITY = "vulnerability"
     THREAT_ACTOR = "threat_actor"
     SECURITY_ADVISORY = "security_advisory"
+    NEWS = "news"
     INCIDENT = "incident"
     INDICATOR = "indicator"
     RESEARCH = "research"
@@ -46,6 +47,7 @@ class SeverityLevel(str, Enum):
     HIGH = "high"
     MEDIUM = "medium"
     LOW = "low"
+    NONE = "none"
     UNKNOWN = "unknown"
 
 
@@ -133,6 +135,7 @@ class SourceMetadata(BaseModel):
     source_id: str
     source_name: str
     source_url: HttpUrl
+    article_url: HttpUrl | None = None
 
     trust_level: TrustLevel = TrustLevel.UNKNOWN
 
@@ -148,6 +151,14 @@ class SourceMetadata(BaseModel):
 # ============================================================
 # Standardized intelligence schema
 # ============================================================
+
+class EPSSScore(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    probability: float = Field(ge=0, le=1, strict=True)
+    percentile: float = Field(ge=0, le=1, strict=True)
+    scoring_date: date
+
 
 class IntelligenceRecord(BaseModel):
     """
@@ -185,6 +196,10 @@ class IntelligenceRecord(BaseModel):
     product: str | None = None
 
     severity: SeverityLevel = SeverityLevel.UNKNOWN
+    cvss_score: float | None = Field(default=None, ge=0, le=10, strict=True)
+    cvss_version: str | None = None
+    epss: EPSSScore | None = None
+    kev_listed: bool | None = None
 
     known_exploited: bool | None = None
 

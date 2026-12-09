@@ -509,13 +509,14 @@ def complete_ci_evidence(tmp_path):
         "requirements-dev-lock.txt": development,
     }
 
+    (project / "docs").mkdir()
     for filename, inventory in locks.items():
         content = "\n".join(
             f"{name}=={version}"
             for name, version in inventory.items()
         )
 
-        (project / filename).write_text(
+        (project / "docs" / filename).write_text(
             content,
             encoding="utf-8",
         )
@@ -655,7 +656,7 @@ def test_reject_missing_dependency_lock(
 ):
     project, artifacts = complete_ci_evidence
 
-    (project / filename).unlink()
+    (project / "docs" / filename).unlink()
 
     with pytest.raises(
         (EvidenceValidationError, OSError)
@@ -671,7 +672,7 @@ def test_reject_unexpected_bootstrap_inventory(
 ):
     project, artifacts = complete_ci_evidence
 
-    (project / "requirements-bootstrap-lock.txt").write_text(
+    (project / "docs" / "requirements-bootstrap-lock.txt").write_text(
         "pip==26.3\nunexpected-package==1.0.0",
         encoding="utf-8",
     )
@@ -708,7 +709,7 @@ def test_reject_conflicting_bootstrap_version(
 ):
     project, artifacts = complete_ci_evidence
 
-    (project / "requirements-dev-lock.txt").write_text(
+    (project / "docs" / "requirements-dev-lock.txt").write_text(
         "httpx==0.28.1\npytest==9.2.0\npip==25.0.1",
         encoding="utf-8",
     )

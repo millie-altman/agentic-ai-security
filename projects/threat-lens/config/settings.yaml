@@ -23,7 +23,7 @@ security:
 storage:
   raw_directory: "data/raw"
   processed_directory: "data/processed"
-  reports_directory: "reports"
+  reports_directory: "data/reports"
   output_format: json
 
 logging:
@@ -33,5 +33,5 @@ logging:
   log_sensitive_data: false
 
 ai:
-  enabled: false
+  enabled: true
   human_in_the_loop: true

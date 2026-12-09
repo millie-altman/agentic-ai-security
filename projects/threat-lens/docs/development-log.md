@@ -381,3 +381,53 @@ validation, reproducible dependency installation,
 automated security and regression assessments, coverage
 threshold enforcement, and fail-closed behavior under
 controlled incomplete evidence conditions.
+
+## December 8, 2026 — Local intelligence dashboard
+
+Added a Next.js workbench in `dashboard/` and a read-only FastAPI service in `src/api.py`. Overview presents catalog totals and recently added records. Intelligence supports search, pagination and record details. Research, Reports, Human Review and Publishing are labeled **Not implemented**. Keeping the API beside the Python pipeline and the UI under one directory avoids moving collector modules, storage paths, or CI evidence.
+
+`npm run dev` starts both services on loopback. The dashboard uses the existing processed snapshots and reuses bounded storage reads, checksum verification and schema validation. The CLI remains the collection entry point. Invalid snapshots produce a sanitized error. Both services validate the Host header, and the frontend renders advisory text without opening links embedded in the source.
+
+Local verification results
+
+- 366 tests passed with 99.34% combined application coverage. This includes 15 new tests for the API and its connection to the pipeline.
+- The independent CI evidence suite passed all 120 tests with 98.67% combined coverage. Both existing 98% gates passed.
+- Python compilation and dependency consistency checks passed. Bandit scanned 1,739 lines with zero findings or skips. The scan used a workspace-local cache because the sandbox blocked the default cache.
+- The bootstrap, runtime and development Python lock audits, local development environment audit, and npm audit reported no known vulnerabilities.
+- The Next.js production build passed. An HTTP smoke test reached all six dashboard sections, found a catalog record through search, verified the health endpoint and confirmed rejection of non-loopback Host headers. Both listeners bound to `127.0.0.1`, and the dashboard displayed the existing 1,805-record snapshot.
+
+The smoke test reused an existing snapshot. Live collection, hosted CI and an audit of a separately installed runtime environment were outside this local verification. Agent execution and the review and publication workflows remain future work.
+
+### Project layout update
+
+Moved the Next.js app to `frontend/`, normalization and deduplication to `src/normalizers/`, and snapshot persistence to `src/storage.py`. Moved the collection pipeline and integrity checks into `src/workflow.py`, with `main.py` retaining the CLI entry point and exit codes. Added reserved locations for agents and LLM integration.
+
+Moved the local report directory under `data/` and the Python requirements, constraints and hash locks into `docs/`. Updated the npm scripts, imports, hosted CI paths and independent CI evidence validator to use the new locations. Local verification passed all 366 tests with 99.35% application coverage and all 120 CI evidence tests with 98.67% coverage. Bandit reported zero findings. The Next.js build and loopback startup check passed, and the dashboard rendered the existing 1,805-record snapshot.
+
+### Multi-source collection and enrichment
+
+Enabled recent NVD publications, FIRST EPSS enrichment, CISA cybersecurity advisories, and Cisco Talos RSS in the source registry. Reused the bounded, allowlisted HTTPX transport across collectors and promoted the existing defusedxml pin into the runtime lock. The optional NVD key is restricted to the NVD host. The collection workflow isolates expected source failures and preserves unknown CVSS, EPSS and KEV values. The read-only dashboard adds source filters, CVE and text search, score details, and source links.
+
+Local verification passed 393 tests, with 99.15% combined application coverage and 98.67% CI evidence module coverage. Bandit scanned 1,996 lines with zero findings or skips. Five dependency audits reported zero known vulnerabilities. The independent validator accepted all nine locally generated reports. The frontend production build passed.
+
+A live run without credentials saved a verified partial snapshot with 2,072 records, including 1,815 CISA KEV entries, 250 NVD publications and 7 Cisco Talos items. FIRST EPSS scores were present. CISA's advisory endpoint returned HTTP 403 to the HTTPX collector in this environment. Mocked tests verified advisory parsing and continued collection during source failures. A separate loopback session started with `npm.cmd run dev` and verified source filtering, scored CVE search, source links, and unavailable fields against that snapshot.
+
+### Operator-initiated research
+
+Added the shared, hash-locked OpenAI Responses client, research schemas and agent, loopback research endpoint, and dashboard form. Research checks selected records against the latest verified snapshot, correlates authorized records and EPSS by CVE, and separates source-reported facts from AI assessments. The API rejects invalid citations and unsupported CVE references before saving the result and checksum under `data/research/`. The model has no tools. The provider receives bounded topic and evidence data after a deliberate submission. Provider errors are sanitized.
+
+Local verification passed 423 tests with 98.60% combined application coverage and 98.67% CI evidence module coverage. Bandit reported zero findings across 2,373 lines. All five dependency audits reported no known vulnerabilities, and the independent validator accepted all nine reports. The frontend build passed. A headless browser connected to an isolated `npm.cmd run dev` session and verified search, selection, topic submission, saving, and citation navigation with a mocked OpenAI response. Live provider access and analytical accuracy were outside this verification.
+
+### Explicit research and writing workflow
+
+Added the writing workspace with research reuse, multi-CVE input, three article formats, optional instructions, and AI revision feedback. It uses the shared tool-free client and validated research citations. A persisted AI switch, duplicate receipts, daily request and call-slot limits, and reported token totals govern the explicit AI actions. Navigation, refresh, preview, and manual save have no model call path.
+
+Generated and edited Markdown is stored as a new local draft revision with checksum-verified metadata. The finished and published directories are reserved for Phase 6. Generated data is ignored by Git.
+
+Local verification passed 438 tests with 98.66% combined application coverage and 98.67% CI-validator coverage. Bandit reported zero findings, five dependency audits reported no known vulnerabilities, and the independent validator accepted all nine local reports. The frontend built successfully. An isolated `npm.cmd run dev` browser run with a mocked provider confirmed that navigation and refresh left usage unchanged, and verified combined writing, citation preview, manual saving without AI, Markdown download, AI revision, and the persisted disable switch.
+
+### Human review and local publication
+
+Added Human Review and Publishing views for drafts, finished articles, and recorded publications. Explicit approvals bind to the selected revision and its exact Markdown SHA-256. Revisions preserve history and clear active approval. The server verifies finished bytes before moving them into published storage and records optional publication details after confirmation. Rejection, editing, approval, export, and recording publication are local operations. Only requesting an AI revision from the review workflow can call the model.
+
+Local verification passed 447 tests with 98.84% combined application coverage and 98.67% CI-validator coverage. Bandit reported zero findings, and the evidence validator accepted all nine reports using the existing audits for unchanged dependencies. A browser run through an isolated `npm.cmd run dev` session verified approval, invalidation after editing, reapproval, copy, download, and local publication with zero AI requests.

@@ -44,7 +44,7 @@ Security is treated as a continuous engineering responsibility rather than a one
 - External intelligence collection
 - HTTP communication
 - Source authorization
-- JSON parsing
+- JSON and RSS/Atom parsing
 - Intelligence schemas
 - Normalization
 - Deduplication
@@ -55,10 +55,19 @@ Security is treated as a continuous engineering responsibility rather than a one
 - Automated testing
 - Source code management
 
+### Research trust boundary
+
+Research sends a bounded topic and excerpts from authorized, checksum-verified records to the fixed OpenAI API host after an explicit request. The model can see the submitted topic and excerpts. Credentials stay on the server. The client sets `store=False`; provider data handling is subject to the API project's terms and settings. Use public research topics and keep confidential material out of the form.
+
+Prompt injection can still affect model judgments. External text and the topic are passed as data, and the model has zero tools or application permissions for commands or publication. A strict response schema and server-assigned citation identifiers constrain the stored result. Source-reported evidence is stored separately from AI assessments. Citation IDs prove membership in the supplied evidence set. They do not verify that a claim follows from its cited excerpt. Artifacts remain untrusted input for future agents.
+
+Writing treats saved research, revision feedback, manual draft text, and optional instructions as untrusted. It validates generated Markdown and appends citation links from checked research. The preview renders text and HTTPS reference links without evaluating HTML. Explicit local request headers, the persisted AI switch, daily reservations, and duplicate receipts gate model requests. Draft revisions use application-generated UUIDs and are checked on read against checksum-verified metadata.
+
+Human review and publication use explicit loopback requests. Only human-facing actions can approve or record publication. The model has no tools to invoke them. Approval is tied to the SHA-256 of an immutable revision. Changes made through the editor revoke old approval, and file changes outside ThreatLens block publication if the bytes no longer match. Destination paths are fixed by state and UUID, and exclusive creation prevents an existing file from being overwritten. The local operator and filesystem remain part of the trust boundary. Publication recording neither fetches the supplied URL nor sends the article to a third party.
+
 ### Outside Current Implementation Scope
 
-- LLM inference
-- Autonomous agents
+- Autonomous agent execution
 - External agent tools
 - Vector databases
 - Public-facing APIs
@@ -166,6 +175,10 @@ Restrict intelligence collection to explicitly authorized sources and prevent fu
 | TB-07 | Future reporting-to-publication boundary | Human review and disclosure prevention |
 
 TB-05 through TB-07 are planned boundaries and are not active in the foundational MVP.
+
+### Local dashboard trust boundary
+
+The browser reaches Next.js on loopback. Next.js reads from a loopback FastAPI endpoint. Both services validate the Host header. The API checks the newest processed snapshot through the storage reader and returns sanitized failures. The browser renders source text without executing HTML and opens source links only when clicked. RSS article links are HTTPS and checked against the feed's hostname allowlist. Collection never fetches those links. RSS and Atom XML parsing prohibits DTDs, entities and external references. The optional NVD key goes only in a request header to the NVD API host. EPSS receives public CVE identifiers. Query and page bounds limit response size, while snapshot reads still require local CPU and disk access. Loopback and Host validation assume a trusted workstation.
 
 ## 11. Data Flow Diagram
 

@@ -445,15 +445,15 @@ def validate_all_evidence(
 ):
     """Validate all required CI evidence reports."""
     bootstrap = read_lock_inventory(
-        project_root / "requirements-bootstrap-lock.txt"
+        project_root / "docs" / "requirements-bootstrap-lock.txt"
     )
 
     runtime = read_lock_inventory(
-        project_root / "requirements-lock.txt"
+        project_root / "docs" / "requirements-lock.txt"
     )
 
     development = read_lock_inventory(
-        project_root / "requirements-dev-lock.txt"
+        project_root / "docs" / "requirements-dev-lock.txt"
     )
 
     require(

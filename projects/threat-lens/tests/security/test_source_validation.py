@@ -59,7 +59,8 @@ def test_enabled_source():
     assert source["enabled"] is True
 
 
-def test_disabled_source():
+def test_disabled_source(monkeypatch):
+    monkeypatch.setattr("src.config_loader.load_sources", lambda: {"nvd": {"enabled": False}})
     with pytest.raises(ConfigurationError):
         get_source("nvd")
 

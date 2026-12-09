@@ -73,6 +73,14 @@ Phase 1 does not implement cross-source verification, AI analysis, autonomous ag
 
 Phase 2 will investigate constrained AI-assisted analysis over validated records, structured outputs, evidence-backed claims and explicit uncertainty. Future agentic workflows will require separate threat modeling, adversarial evaluations, resource budgets and human approval boundaries.
 
+The December 2026 dashboard exposes the deterministic collection output through a read-only, loopback API. The interface gives operators access to provenance and remediation fields and identifies the planned agent and review stages. This is an extension of the workbench and is outside the historical hosted results above.
+
+The collection extension adds recent NVD CVEs, CISA advisories, authorized RSS, and FIRST EPSS enrichment. Matching EPSS or KEV by CVE ID establishes the association with that identifier. Claims in the feed entries still require independent verification.
+
+The research extension adds operator-initiated assessment over verified snapshots. It measures reliable parsing and citation membership with mocked provider responses. The completed tests do not measure a live model's analytical accuracy or its resistance to adversarial content.
+
+The writing workflow extends the same boundary to draft generation and requested revisions. Manual edits and article previews run without the model. Local draft revisions remain unapproved, and the approval and publication stages are reserved for future work.
+
 ## 7. Draft completion notes
 
 Before publication, add sanitized screenshots or diagrams, final release commit/tag, reproducibility results, and references to the final release evidence. Expand the findings discussion and AI evaluation plan as subsequent phases are completed. Do not describe planned AI controls as implemented.
