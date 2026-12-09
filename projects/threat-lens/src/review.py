@@ -217,7 +217,8 @@ class ArticleReview:
                 continue
             status = row["status"] if row else "draft"
             verified = self.approval_valid(row, draft) if status in {"finished", "published"} else None
-            articles.append({"draft_id": draft.draft_id, "title": draft.title, "status": status, "verified": verified})
+            articles.append({"draft_id": draft.draft_id, "research_id": draft.research_id,
+                             "title": draft.title, "status": status, "verified": verified})
         return articles
 
     def approval_valid(self, row, draft):

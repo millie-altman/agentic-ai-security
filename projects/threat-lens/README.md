@@ -148,7 +148,17 @@ Confirm the interpreter is exactly 3.12.10 before installing. Install the bootst
 
 Collection requires network access to the enabled entries in `config/sources.yaml` and writable local data directories. Set `NVD_API_KEY` in the environment or in `.env` to opt in to authenticated NVD requests. The environment takes precedence, and an empty key uses the public quota. FIRST EPSS and the feeds require no keys. Keep credentials and generated snapshots out of Git.
 
-The CLI saves the validated CISA KEV catalog when available in `data/raw/`, and normalized records in `data/processed/`, with SHA-256 sidecars. A source failure is logged and a run with usable records can complete as `PARTIAL`. If KEV is unavailable and no other record source returns data, the previous snapshot stays available. Raw snapshots contain serialized validated data.
+The CLI saves the validated CISA KEV catalog when available in `data/raw/`, and normalized records in `data/processed/`, with SHA-256 sidecars. Both the CLI and dashboard resolve these directories from the ThreatLens project root. Opening the dashboard reads the newest processed snapshot that passes checksum and schema validation. If a newer snapshot fails verification, the dashboard can still show an older verified snapshot. Opening or refreshing the dashboard does not collect intelligence or call AI.
+
+A source failure is logged and a run with usable records can complete as `PARTIAL`. If KEV is unavailable and no other record source returns data, the previous snapshot stays available. Raw snapshots contain serialized validated data.
+
+### Snapshots and Research Library
+
+Open **Snapshots and Research Library** in the localhost dashboard to browse collection and research history. Search by CVE or topic, source ID, and UTC date. The library checks SHA-256 sidecars and schemas before showing previews or issuing JSON downloads. Corrupt or incomplete entries appear with a failed integrity status.
+
+Collections keep their records and source status in one timestamped snapshot. Older snapshots remain readable. Explicit research saves a separate assessment with the original collection ID, evidence, citations, uncertainties, and reported provider usage. The library searches both collections and saved assessments. It connects research to draft, finished, and published articles through the research ID. **Generate article with AI** is an explicit writing request and can consume API credits.
+
+Use **Export snapshots and research** to download raw and processed snapshots, research entries, and their checksums in one JSON backup. Use **Restore backup** to import that file. Restoration verifies every entry before adding files, keeps identical IDs and content once, and rejects conflicting IDs or corrupt data. The backup limit is 80 MiB and 2,000 entries. A snapshot preview can also export a single entry as a restorable backup. Article files, approval records, provider credentials, and usage settings stay outside the archive. Browsing, previews, downloads, and backup operations make no provider calls.
 
 ### Local dashboard
 

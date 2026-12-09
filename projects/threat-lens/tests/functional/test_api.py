@@ -1,5 +1,6 @@
 """Dashboard API contract and snapshot failure behavior."""
 
+from hashlib import sha256
 from itertools import count
 
 import httpx
@@ -99,19 +100,30 @@ async def test_query_bounds(workspace, params):
     assert (await client.get("/intelligence?" + params)).status_code == 422
 
 
-@pytest.mark.parametrize("failure", ["tampered", "missing_checksum"])
-async def test_invalid_latest_snapshot_fails_closed(workspace, failure):
+@pytest.mark.parametrize("failure", ["tampered", "missing_checksum", "invalid_schema"])
+@pytest.mark.parametrize("has_fallback", [True, False])
+async def test_invalid_snapshot_is_never_served(workspace, failure, has_fallback):
     storage, client = workspace
-    storage.save_intelligence([])
+    older = storage.save_intelligence([]) if has_fallback else None
     latest = storage.save_intelligence([])
+    sidecar = latest.with_suffix(".sha256")
     if failure == "tampered":
         latest.write_text("private local content")
+    elif failure == "invalid_schema":
+        latest.write_bytes(b"[{}]")
+        sidecar.write_text(sha256(latest.read_bytes()).hexdigest())
     else:
-        latest.with_suffix(".sha256").unlink()
+        sidecar.unlink()
 
+    files = {path: path.read_bytes() for path in storage.processed_directory.iterdir()}
     response = await client.get("/intelligence")
-    assert response.status_code == 503
-    assert response.json() == {"detail": "The latest intelligence snapshot could not be verified."}
+    if older:
+        assert response.status_code == 200
+        assert response.json()["snapshot"] == older.name
+    else:
+        assert response.status_code == 503
+        assert response.json() == {"detail": "No intelligence snapshot could be verified."}
+    assert {path: path.read_bytes() for path in storage.processed_directory.iterdir()} == files
 
 
 @pytest.mark.parametrize("redirect", ["directory", "snapshot", "checksum"])

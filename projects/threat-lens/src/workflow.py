@@ -13,7 +13,7 @@ from src.collectors.rss_collector import RSSCollector
 from src.config_loader import ConfigurationError, load_sources
 from src.normalizers.deduplicator import IntelligenceDeduplicator
 from src.normalizers.normalizer import IntelligenceNormalizer
-from src.schemas.intelligence import CISACatalog, IntelligenceRecord
+from src.schemas.intelligence import CISACatalog, CollectionMetadata, IntelligenceRecord
 from src.storage import JSONStorage
 
 logger = logging.getLogger("threatlens")
@@ -165,7 +165,7 @@ def extend_collection(
     catalog: CISACatalog | None,
     collected_at: datetime,
     failures: set[str],
-) -> None:
+) -> set[str]:
     sources = {
         source_id: source
         for source_id, source in load_sources().items()
@@ -189,6 +189,9 @@ def extend_collection(
             record.epss = scores.get(record.cve_id)
             if kev_ids is not None:
                 record.kev_listed = record.cve_id in kev_ids
+    return {"nvd", "first_epss"}.intersection(sources) | {
+        source_id for source_id, source in sources.items() if source.get("type") == "rss"
+    }
 
 
 def run_full_pipeline() -> dict:
@@ -226,8 +229,13 @@ def run_pipeline(*, include_additional: bool = False) -> dict:
     if catalog is not None:
         records = normalizer.normalize_cisa_catalog(catalog, collected_at=collected_at)
         verify_normalized_records(catalog, records, collected_at)
+    attempted = {"cisa_kev"}
+    statuses = {}
     if include_additional:
-        extend_collection(records, catalog, collected_at, failures)
+        attempted.update(extend_collection(records, catalog, collected_at, failures))
+        if "first_epss" in attempted and not any(record.cve_id for record in records):
+            attempted.remove("first_epss")
+            statuses["first_epss"] = "skipped"
     if catalog is None and not records:
         raise CollectionError("No source returned intelligence.")
 
@@ -261,9 +269,12 @@ def run_pipeline(*, include_additional: bool = False) -> dict:
 
     raw_path = storage.save_cisa_catalog(catalog) if catalog is not None else None
 
-    processed_path = storage.save_intelligence(
-        unique_records
-    )
+    status = "PARTIAL" if failures else "SUCCESS"
+    statuses.update({source: "unavailable" if source in failures else "collected" for source in sorted(attempted)})
+    processed_path = storage.save_intelligence(unique_records, CollectionMetadata(
+        collected_at=collected_at, status=status, sources=statuses,
+        raw_snapshot=raw_path.name if raw_path is not None else None,
+    ))
 
     # Reload and verify persisted intelligence.
 
@@ -309,5 +320,5 @@ def run_pipeline(*, include_additional: bool = False) -> dict:
         "processed_snapshot": processed_path.name,
         "integrity_verified": True,
         "duration_seconds": round(duration, 2),
-        "status": "PARTIAL" if failures else "SUCCESS",
+        "status": status,
     }

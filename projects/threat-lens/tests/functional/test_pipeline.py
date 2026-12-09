@@ -11,6 +11,7 @@ import httpx
 
 import main as app
 from src import workflow
+from src import storage as storage_module
 from src.config_loader import get_source
 from src.api import create_app
 
@@ -98,20 +99,33 @@ def test_successful_pipeline(
     assert result["integrity_verified"] is True
 
 
-def test_pipeline_snapshot_is_available_to_dashboard(isolated_storage, mocked_source):
-    summary = workflow.run_pipeline()
+def test_cli_snapshot_survives_dashboard_restart(tmp_path, monkeypatch, mocked_source):
+    project = tmp_path / "project"
+    project.mkdir()
+    monkeypatch.setattr(storage_module, "PROJECT_ROOT", project)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(app, "run_pipeline", workflow.run_pipeline)
+    assert app.main() == 0
+    storage = JSONStorage()
+    snapshot, = storage.processed_directory.glob("*.json")
+    files = {path: path.read_bytes() for path in storage.data_directory.rglob("*") if path.is_file()}
+    assert len(files) == 4
 
     async def get_snapshot():
-        transport = httpx.ASGITransport(app=create_app(isolated_storage.data_directory))
+        transport = httpx.ASGITransport(app=create_app())
         async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as client:
             return await client.get("/intelligence")
 
-    response = asyncio.run(get_snapshot())
-    assert response.status_code == 200
-    data = response.json()
-    assert data["snapshot"] == summary["processed_snapshot"]
-    assert data["total"] == data["matched"] == 1
-    assert data["records"][0]["cve_id"] == "CVE-2026-12345"
+    for directory in (tmp_path, project):
+        monkeypatch.chdir(directory)
+        response = asyncio.run(get_snapshot())
+        assert response.status_code == 200
+        data = response.json()
+        assert data["snapshot"] == snapshot.name
+        assert data["total"] == data["matched"] == 1
+        assert data["records"][0]["cve_id"] == "CVE-2026-12345"
+    assert mocked_source.calls.call_count == 1
+    assert {path: path.read_bytes() for path in storage.data_directory.rglob("*") if path.is_file()} == files
 
 
 @pytest.mark.parametrize("failed", [None, "cisa_kev", "first_epss", "nvd"])
@@ -154,9 +168,19 @@ def test_full_collection_saves_available_sources_with_enrichment(
 
     summary = workflow.run_full_pipeline()
     assert summary["status"] == ("PARTIAL" if failed else "SUCCESS")
-    records = isolated_storage.load_intelligence(
+    snapshot = isolated_storage.load_collection(
         isolated_storage.processed_directory / summary["processed_snapshot"]
     )
+    assert snapshot.metadata.status == summary["status"]
+    assert snapshot.metadata.sources == {
+        source: "unavailable" if source == failed else "collected"
+        for source in ("cisa_kev", "nvd", "first_epss", "cisa_advisories")
+    }
+    if failed == "cisa_kev":
+        assert snapshot.metadata.raw_snapshot is None
+    else:
+        assert snapshot.metadata.raw_snapshot == summary["raw_snapshot"]
+    records = snapshot.records
     assert {record.source.source_id for record in records} == (
         {"cisa_kev", "nvd", "cisa_advisories"} - {failed}
     )

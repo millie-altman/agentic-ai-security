@@ -7,7 +7,7 @@ export async function loadIntelligence(options) {
       `${apiUrl}/intelligence?` + new URLSearchParams(options),
       { cache: "no-store", signal: AbortSignal.timeout(5000) },
     );
-    if (response.status === 503) return { error: "The latest snapshot could not be verified." };
+    if (response.status === 503) return { error: "No saved intelligence snapshot could be verified." };
     if (response.ok) return await response.json();
   } catch {
     // Network and response errors use the same status message.

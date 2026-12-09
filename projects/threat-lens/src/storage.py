@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import ValidationError
 
 from src.config_loader import PROJECT_ROOT
 from src.schemas.research import ResearchResult
@@ -28,6 +28,8 @@ from src.schemas.writing import Draft
 
 from src.schemas.intelligence import (
     CISACatalog,
+    CollectionMetadata,
+    CollectionSnapshot,
     IntelligenceRecord,
 )
 
@@ -40,6 +42,10 @@ logger = logging.getLogger(__name__)
 MAX_SNAPSHOT_SIZE_BYTES = 50 * 1024 * 1024
 MAX_CHECKSUM_SIZE_BYTES = 128
 SHA256_HEX_LENGTH = 64
+SNAPSHOT_NAME = re.compile(r"intelligence_[0-9]{8}T[0-9]{12}Z_[a-f0-9]{32}\.json")
+RAW_SNAPSHOT_NAME = re.compile(r"cisa_kev_[0-9]{8}T[0-9]{12}Z_[a-f0-9]{32}\.json")
+RESEARCH_NAME = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.json")
+SNAPSHOT_NAMES = {"processed": SNAPSHOT_NAME, "raw": RAW_SNAPSHOT_NAME, "research": RESEARCH_NAME}
 
 
 class StorageError(Exception):
@@ -258,7 +264,24 @@ class JSONStorage:
     def _load_json(self, path: Path) -> dict | list:
         """Load and verify stored intelligence securely."""
 
-        path = self._validate_path(Path(path))
+        content = self.verified_bytes(Path(path))
+        try:
+            payload = json.loads(
+                content,
+                object_pairs_hook=reject_duplicate_keys,
+                parse_constant=reject_invalid_constant,
+            )
+        except (ValueError, RecursionError) as exc:
+            raise StorageError("Invalid stored intelligence JSON.") from exc
+        if not isinstance(payload, (dict, list)):
+            raise StorageError("Invalid intelligence JSON structure.")
+        return payload
+
+    def verified_bytes(self, path: Path) -> bytes:
+        """Read the original bytes with the shared checksum and size checks."""
+        path = path.absolute()
+        if self._validate_path(path) != path or path.is_symlink() or path.with_suffix(".sha256").is_symlink():
+            raise StorageError("Unexpected snapshot path.")
 
         checksum_path = self._validate_path(
             path.with_suffix(".sha256")
@@ -301,24 +324,7 @@ class JSONStorage:
                 "Intelligence snapshot integrity check failed."
             )
 
-        try:
-            payload = json.loads(
-                content,
-                object_pairs_hook=reject_duplicate_keys,
-                parse_constant=reject_invalid_constant,
-            )
-
-        except (ValueError, RecursionError) as exc:
-            raise StorageError(
-                "Invalid stored intelligence JSON."
-            ) from exc
-
-        if not isinstance(payload, (dict, list)):
-            raise StorageError(
-                "Invalid intelligence JSON structure."
-            )
-
-        return payload
+        return content
 
     def save_cisa_catalog(
         self,
@@ -338,6 +344,7 @@ class JSONStorage:
     def save_intelligence(
         self,
         records: list[IntelligenceRecord],
+        metadata: CollectionMetadata | None = None,
     ) -> Path:
         """Save standardized intelligence records."""
 
@@ -345,11 +352,12 @@ class JSONStorage:
             self._generate_filename("intelligence")
         )
 
-        payload = [
+        rows = [
             record.model_dump(mode="json")
             for record in records
         ]
 
+        payload = {"metadata": metadata.model_dump(mode="json"), "records": rows} if metadata else rows
         return self._save_json(path, payload)
 
     def load_cisa_catalog(
@@ -381,19 +389,49 @@ class JSONStorage:
     ) -> list[IntelligenceRecord]:
         """Reload and validate standardized intelligence."""
 
+        return self.load_collection(path).records
+
+    def load_collection(self, path: Path) -> CollectionSnapshot:
         payload = self._load_json(path)
-
-        adapter = TypeAdapter(
-            list[IntelligenceRecord]
-        )
-
         try:
-            return adapter.validate_python(payload)
+            return CollectionSnapshot.model_validate({"records": payload} if isinstance(payload, list) else payload)
 
         except ValidationError as exc:
             raise StorageError(
                 "Stored intelligence failed validation."
             ) from exc
+
+    def library_path(self, category: str, name: str) -> Path:
+        directory = self.data_directory / category
+        if not SNAPSHOT_NAMES[category].fullmatch(name) or directory.resolve() != directory:
+            raise StorageError("Unexpected library path.")
+        return directory / name
+
+    def library_names(self, category: str) -> list[str]:
+        directory = self.data_directory / category
+        if directory.resolve() != directory:
+            raise StorageError("Unexpected library directory.")
+        names = {path.name for path in directory.glob("*.json")}
+        names.update(path.with_suffix(".json").name for path in directory.glob("*.sha256"))
+        return sorted((name for name in names if SNAPSHOT_NAMES[category].fullmatch(name)), reverse=True)
+
+    def latest_intelligence(self) -> tuple[str | None, list[IntelligenceRecord]]:
+        """Load the newest verified snapshot, leaving rejected files in place."""
+        directory = self.processed_directory
+        if directory.resolve() != directory:
+            raise StorageError("Unexpected snapshot directory.")
+        candidates = sorted(
+            (path for path in directory.iterdir() if SNAPSHOT_NAME.fullmatch(path.name)),
+            reverse=True,
+        )
+        for path in candidates:
+            try:
+                return path.name, self.load_intelligence(path)
+            except (OSError, RuntimeError, StorageError):
+                logger.warning("Unable to verify intelligence snapshot: %s", path.name)
+        if candidates:
+            raise StorageError("No intelligence snapshot could be verified.")
+        return None, []
 
     def save_research(self, result: ResearchResult) -> Path:
         directory = self.data_directory / "research"
@@ -407,7 +445,7 @@ class JSONStorage:
         return self._save_json(path, result.model_dump(mode="json"))
 
     def load_research(self, research_id: UUID) -> ResearchResult:
-        path = self.data_directory / "research" / f"{research_id}.json"
+        path = self.library_path("research", f"{research_id}.json")
         payload = self._load_json(path)
         try:
             result = ResearchResult.model_validate(payload)

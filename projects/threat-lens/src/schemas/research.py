@@ -78,10 +78,10 @@ class ModelAnalysis(BaseModel):
 class Evidence(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    citation: str
+    citation: str = Field(pattern=r"^S[1-9][0-9]*$")
     source_id: str
     source_name: str
-    url: str
+    url: str = Field(pattern=r"^https://[^<>\s\\]+$")
     record_id: UUID
     title: str
     excerpt: str
@@ -93,6 +93,14 @@ class Evidence(BaseModel):
     kev_listed: bool | None = None
     epss: EPSSScore | None = None
     indicators: list[str] = Field(default_factory=list)
+
+
+class ResearchUsage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    calls: int = Field(default=0, ge=0)
+    input_tokens: int = Field(default=0, ge=0)
+    output_tokens: int = Field(default=0, ge=0)
 
 
 class ResearchResult(BaseModel):
@@ -107,6 +115,7 @@ class ResearchResult(BaseModel):
     requested_cves: list[str] = Field(default_factory=list)
     evidence: list[Evidence]
     analysis: ModelAnalysis
+    usage: ResearchUsage | None = None
 
     @model_validator(mode="after")
     def validate_citations(self):

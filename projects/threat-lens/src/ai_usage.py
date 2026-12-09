@@ -10,6 +10,7 @@ from uuid import UUID
 
 from src.config_loader import load_settings
 from src.llm import AIUnavailable, usage_observer
+from src.schemas.research import ResearchUsage
 from src.storage import StorageError
 
 DAILY_REQUESTS = 20
@@ -96,15 +97,20 @@ class AIUsage:
                 (key, fingerprint, now, calls),
             )
 
+        usage = ResearchUsage()
+
         def observe(inputs, outputs):
             with closing(self.connect()) as connection, connection:
                 connection.execute(
                     "UPDATE requests SET input_tokens=input_tokens+?, output_tokens=output_tokens+? WHERE id=?",
                     (inputs, outputs, key),
                 )
+            usage.calls += 1
+            usage.input_tokens += inputs
+            usage.output_tokens += outputs
 
         token = usage_observer.set(observe)
         try:
-            yield
+            yield usage
         finally:
             usage_observer.reset(token)

@@ -4,14 +4,16 @@ import { searchResearchRecords } from "../research-actions";
 import ResearchForm from "../research-form";
 import EditorialWorkspace from "../editorial-workspace";
 import { editorialStatus } from "../editorial-actions";
-import { reviewArticles } from "../editorial-actions";
+import { openReview, reviewArticles } from "../editorial-actions";
 import ReviewWorkspace from "../review-workspace";
+import LibraryPage from "../library-page";
 
 export const dynamic = "force-dynamic";
 
 const sections = [
   ["", "Overview", "◈"],
   ["intelligence", "Intelligence", "◎"],
+  ["library", "Snapshots and Research Library", "▧"],
   ["research", "Research", "⌕"],
   ["reports", "Reports", "▤"],
   ["human-review", "Human Review", "◇"],
@@ -204,6 +206,8 @@ export default async function Dashboard({ params, searchParams }) {
   const researchRecords = active === "research" ? await searchResearchRecords("") : null;
   const editorial = active === "reports" ? await editorialStatus() : null;
   const review = ["human-review", "publishing"].includes(active) ? await reviewArticles() : null;
+  const linked = review?.articles?.find(item => item.draft_id === filters.draft);
+  const initialDetail = linked ? await openReview(linked.draft_id) : null;
 
   return (
     <div className="shell">
@@ -215,12 +219,14 @@ export default async function Dashboard({ params, searchParams }) {
             <h1>{label}</h1>
             <p>{planned}</p>
           </section>
+        ) : active === "library" ? (
+          <LibraryPage filters={filters} />
         ) : active === "research" ? (
           <ResearchForm initialPage={researchRecords} />
         ) : active === "reports" ? (
           <EditorialWorkspace initial={editorial} />
         ) : review ? (
-          <ReviewWorkspace initial={review} publishing={active === "publishing"} />
+          <ReviewWorkspace initial={review} initialDetail={initialDetail} publishing={active === "publishing"} />
         ) : active ? (
           <Intelligence data={data} query={query} source={source} offset={offset} />
         ) : <Overview data={data} />}

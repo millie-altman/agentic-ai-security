@@ -1,6 +1,5 @@
 """Loopback endpoints for local intelligence and research."""
 
-import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
@@ -10,6 +9,7 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -20,13 +20,16 @@ from src.ai_usage import AIRequestRejected, AIUsage
 from src.collectors.http import decode_json
 from src.config_loader import ConfigurationError
 from src.llm import AIUnavailable, InvalidAIResponse
+from src.library import (
+    Backup, BackupConflict, Category, MAX_BACKUP_BYTES, export_backup,
+    list_entries, original_content, read_entry, restore_backup,
+)
 from src.review import ArticleReview, ReviewConflict
 from src.schemas.intelligence import IntelligenceRecord, RansomwareAssociation
 from src.schemas.research import ResearchRequest, ResearchResult
 from src.schemas.writing import Draft, EditRequest, ManualEdit, PublicationConfirmation, ReviewDecision, WriteRequest
 from src.storage import JSONStorage, StorageError
 
-SNAPSHOT_NAME = re.compile(r"intelligence_[0-9]{8}T[0-9]{12}Z_[a-f0-9]{32}\.json")
 MAX_RESEARCH_REQUEST_BYTES = 4096
 MAX_EDITORIAL_REQUEST_BYTES = 100_000
 
@@ -61,21 +64,6 @@ class IntelligencePage(BaseModel):
     records: list[IntelligenceRecord] = Field(default_factory=list)
 
 
-def latest_intelligence(storage: JSONStorage) -> tuple[str | None, list[IntelligenceRecord]]:
-    directory = storage.processed_directory
-    if directory.resolve() != directory:
-        raise StorageError("Unexpected snapshot directory.")
-    latest = max(
-        (path for path in directory.iterdir() if SNAPSHOT_NAME.fullmatch(path.name)),
-        default=None,
-    )
-    if latest is None:
-        return None, []
-    if latest.resolve() != latest or latest.with_suffix(".sha256").is_symlink():
-        raise StorageError("Unexpected snapshot path.")
-    return latest.name, storage.load_intelligence(latest)
-
-
 def create_app(data_directory: Path | None = None) -> FastAPI:
     app = FastAPI(title="ThreatLens", docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
@@ -93,11 +81,11 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
         offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
     ) -> IntelligencePage:
         try:
-            snapshot, records = latest_intelligence(JSONStorage(data_directory))
+            snapshot, records = JSONStorage(data_directory).latest_intelligence()
             if snapshot is None:
                 return IntelligencePage()
         except (OSError, RuntimeError, StorageError):
-            raise HTTPException(503, "The latest intelligence snapshot could not be verified.") from None
+            raise HTTPException(503, "No intelligence snapshot could be verified.") from None
 
         query = q.strip().casefold()
         matches = [
@@ -140,8 +128,8 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
         if not research_lock.acquire(blocking=False):
             raise HTTPException(429, "An AI request is already running.")
         try:
-            with AIUsage(storage.data_directory).reserve(request_id, operation, data, calls):
-                yield
+            with AIUsage(storage.data_directory).reserve(request_id, operation, data, calls) as usage:
+                yield usage
         except AIRequestRejected as exc:
             raise HTTPException(exc.status, str(exc)) from None
         except ResearchSelectionError as exc:
@@ -153,17 +141,18 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
         finally:
             research_lock.release()
 
-    def saved_research(storage, request, snapshot, records):
+    def saved_research(storage, request, snapshot, records, usage):
         result = research(request, snapshot, records)
+        result.usage = usage.model_copy()
         storage.save_research(result)
         return result
 
     def run_research(request: ResearchRequest, request_id: UUID):
         with workspace() as storage:
-            snapshot, records = latest_intelligence(storage)
+            snapshot, records = storage.latest_intelligence()
             key = {**request.model_dump(mode="json"), "current_snapshot": snapshot}
-            with explicit_ai(storage, request_id, "research", key, 1):
-                return saved_research(storage, request, snapshot, records)
+            with explicit_ai(storage, request_id, "research", key, 1) as usage:
+                return saved_research(storage, request, snapshot, records, usage)
 
     @app.post("/research", status_code=201)
     async def start_research(request: Request) -> ResearchResult:
@@ -187,6 +176,89 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
                 ],
                 "drafts": [item.model_dump(exclude={"markdown", "feedback"}) for item in drafts],
             }
+
+    @app.get("/library")
+    def library(
+        q: Annotated[str, Query(max_length=100)] = "",
+        source: Annotated[str, Query(max_length=60)] = "",
+        day: date | None = None,
+        offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+        category: Category | None = None,
+    ):
+        with workspace() as storage:
+            return list_entries(storage, q, source, day, offset, 20, category)
+
+    @app.get("/library/backup")
+    def download_backup():
+        return backup_attachment()
+
+    @app.get("/library/{category}/{name}/backup")
+    def download_entry_backup(category: Category, name: str):
+        return backup_attachment((category, name))
+
+    def backup_attachment(selection=None):
+        with workspace() as storage:
+            try:
+                content = export_backup(storage, selection).model_dump_json()
+            except (BackupConflict, StorageError):
+                raise HTTPException(409, "Backup unavailable. Check snapshot integrity and backup size.") from None
+            return attachment(content, "threatlens-backup.json")
+
+    def attachment(content, name):
+        return Response(content, media_type="application/json", headers={
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "Cache-Control": "no-store",
+        })
+
+    def restore(parameters):
+        with workspace() as storage:
+            try:
+                return restore_backup(storage, parameters)
+            except BackupConflict as exc:
+                raise HTTPException(409, str(exc)) from None
+
+    @app.post("/library/restore")
+    async def upload_backup(request: Request):
+        return await run_in_threadpool(restore, await parse_action(request, Backup, MAX_BACKUP_BYTES))
+
+    @app.get("/library/{category}/{name}")
+    def snapshot_entry(category: Category, name: str):
+        with workspace() as storage:
+            try:
+                item = read_entry(storage, category, name)
+            except StorageError:
+                raise HTTPException(404, "No verified library entry was found.") from None
+            if category == "raw":
+                return {"content": {**item.model_dump(exclude={"vulnerabilities"}),
+                                    "records": item.vulnerabilities[:20]}, "count": item.count}
+            if category == "research":
+                research_ids = {item.research_id}
+                result = {"content": item, "count": len(item.analysis.findings)}
+            else:
+                result = {"content": {"metadata": item.metadata, "records": item.records[:20]},
+                          "count": len(item.records), "research": []}
+                research_ids = set()
+                for identifier in storage.recent_ids("research", limit=None):
+                    try:
+                        saved = storage.load_research(identifier)
+                    except StorageError:
+                        continue
+                    if saved.snapshot == name:
+                        research_ids.add(identifier)
+                        result["research"].append({"id": f"{identifier}.json", "topic": saved.topic})
+            result["articles"] = [
+                article for article in ArticleReview(storage).list_articles() if article["research_id"] in research_ids
+            ] if research_ids else []
+            return result
+
+    @app.get("/library/{category}/{name}/download")
+    def download_entry(category: Category, name: str):
+        with workspace() as storage:
+            try:
+                content = original_content(storage, category, name)
+            except StorageError:
+                raise HTTPException(404, "No verified library entry was found.") from None
+            return attachment(content, name)
 
     def set_ai(parameters: AIControl):
         with workspace() as storage:
@@ -215,13 +287,13 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
     def run_writing(parameters: WriteRequest):
         with workspace() as storage:
             criteria = parameters.research
-            snapshot, records = latest_intelligence(storage) if criteria else (None, [])
+            snapshot, records = storage.latest_intelligence() if criteria else (None, [])
             if criteria and criteria.record_ids and criteria.snapshot != snapshot:
                 raise HTTPException(409, "The selected research snapshot changed.")
             previous = existing_research(storage, criteria, snapshot) if criteria else storage.load_research(parameters.research_id)
             key = {**parameters.model_dump(mode="json", exclude={"request_id"}), "current_snapshot": snapshot}
-            with explicit_ai(storage, parameters.request_id, "write", key, 1 if previous else 2):
-                findings = previous or saved_research(storage, criteria, snapshot, records)
+            with explicit_ai(storage, parameters.request_id, "write", key, 1 if previous else 2) as usage:
+                findings = previous or saved_research(storage, criteria, snapshot, records, usage)
                 draft = write_draft(findings, parameters.format, parameters.instructions)
                 storage.save_draft(draft)
                 return draft

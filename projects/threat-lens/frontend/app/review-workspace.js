@@ -6,16 +6,16 @@ import {
   decideReview, markPublished, openReview, reviseArticle, reviewArticles, saveManualDraft,
 } from "./editorial-actions";
 
-export default function ReviewWorkspace({ initial, publishing }) {
+export default function ReviewWorkspace({ initial, initialDetail, publishing }) {
   const [articles, setArticles] = useState(initial.articles || []);
-  const [detail, setDetail] = useState(null);
-  const [markdown, setMarkdown] = useState("");
+  const [detail, setDetail] = useState(initialDetail?.draft ? initialDetail : null);
+  const [markdown, setMarkdown] = useState(initialDetail?.draft?.markdown || "");
   const [feedback, setFeedback] = useState("");
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [url, setUrl] = useState("");
   const [date, setDate] = useState("");
-  const [message, setMessage] = useState(initial.error || "");
+  const [message, setMessage] = useState(initial.error || initialDetail?.error || "");
   const [pending, start] = useTransition();
   const status = detail?.review.status;
   const mutable = detail && !["published", "superseded"].includes(status);

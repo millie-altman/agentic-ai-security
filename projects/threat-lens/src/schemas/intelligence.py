@@ -10,6 +10,7 @@ ThreatLens processing pipeline.
 
 from datetime import date, datetime, timezone
 from enum import Enum
+from typing import Literal
 from uuid import UUID, uuid4
 
 from pydantic import (
@@ -228,3 +229,18 @@ class IntelligenceRecord(BaseModel):
     ai_analyzed: bool = False
 
     human_reviewed: bool = False
+
+class CollectionMetadata(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    collected_at: datetime
+    status: Literal["SUCCESS", "PARTIAL"]
+    sources: dict[str, Literal["collected", "unavailable", "skipped"]]
+    raw_snapshot: str | None
+
+
+class CollectionSnapshot(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    metadata: CollectionMetadata | None = None
+    records: list[IntelligenceRecord]
