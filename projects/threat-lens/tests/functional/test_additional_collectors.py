@@ -6,6 +6,8 @@ import httpx
 import pytest
 import respx
 
+from src.collectors import nvd_collector
+from src.collectors.http import ResponseValidationError
 from src.collectors.epss_collector import BATCH_SIZE, EPSSCollector
 from src.collectors.nvd_collector import NVDCollector
 from src.collectors.rss_collector import RSSCollector
@@ -68,6 +70,51 @@ def test_nvd_reads_local_env_only_when_process_key_is_missing(monkeypatch):
         route = router.get(collector.url).respond(json={"vulnerabilities": []})
         assert collector.collect(NOW) == []
     assert route.calls.last.request.headers["apikey"] == "file-key"
+
+
+@pytest.mark.parametrize("case", ["complete", "page_cap", "sparse_page"])
+def test_nvd_collects_modified_records_in_bounded_pages(monkeypatch, case):
+    monkeypatch.setenv("NVD_API_KEY", "synthetic-key")
+    monkeypatch.setattr(nvd_collector, "PAGE_SIZE", 2)
+    monkeypatch.setattr(nvd_collector, "MAX_PAGES", 1 if case == "page_cap" else 2)
+    collector = NVDCollector()
+    calls = []
+    item = nvd_item()
+    item["cve"].update(published="2020-01-01T00:00:00", lastModified="2026-12-08T18:00:00")
+
+    def reply(params, headers):
+        assert params["lastModStartDate"].startswith("2026-12-07")
+        assert params["lastModEndDate"].startswith("2026-12-08")
+        assert "pubStartDate" not in params
+        calls.append(params["startIndex"])
+        rows = [item] if case == "sparse_page" or params["startIndex"] else [item, nvd_item("CVE-2026-1500")]
+        return httpx.Response(200, json={"totalResults": 3, "vulnerabilities": rows}).content
+
+    monkeypatch.setattr(collector, "fetch", reply)
+    if case == "sparse_page":
+        with pytest.raises(ResponseValidationError, match="Invalid NVD CVE response"):
+            collector.collect(NOW)
+        return
+    records = collector.collect(NOW)
+    assert collector.truncated is (case == "page_cap")
+    assert calls == ([0] if case == "page_cap" else [0, 2])
+    assert records[0].source.source_published_at.year == 2020
+    assert records[0].source.source_updated_at.hour == 18
+
+
+def test_recently_updated_atom_entry_retains_publication_and_stable_link():
+    collector = RSSCollector("talos_news")
+    with respx.mock as router:
+        router.get(collector.url).respond(
+            headers={"Content-Type": "application/atom+xml"},
+            text="""<feed xmlns="http://www.w3.org/2005/Atom"><title>Example</title>
+            <entry><title>Updated advisory</title><link href="https://blog.talosintelligence.com/example/"/>
+            <id>urn:example:1</id><published>2020-01-01T00:00:00Z</published>
+            <updated>2026-12-08T12:00:00Z</updated><summary>Revised guidance</summary></entry></feed>""",
+        )
+        record, = collector.collect(NOW)
+    assert record.source.source_published_at.year == 2020
+    assert record.source.source_updated_at.year == 2026
 
 
 def test_epss_batches_cves_and_preserves_zero_scores():

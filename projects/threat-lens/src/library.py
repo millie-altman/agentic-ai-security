@@ -12,7 +12,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.config_loader import SecurityValidationError, load_sources, validate_source_url
+from src.citations import validate_source_reference
+from src.config_loader import SecurityValidationError, load_sources
 from src.schemas.research import CVE_PATTERN
 from src.storage import JSONStorage, SNAPSHOT_NAMES, StorageError
 
@@ -77,6 +78,8 @@ def describe_entry(storage, category, name):
         searchable = " ".join(f"{record.title} {record.description}" for record in item.records)
         row.update(count=len(item.records), sources=sorted(sources), cves=sorted(cves),
                    collection_status=metadata.status if metadata else None,
+                   source_status=metadata.sources if metadata else None,
+                   changes=metadata.changes if metadata else None,
                    created_at=metadata.collected_at if metadata else row["created_at"])
     elif category == "raw":
         row.update(count=item.count, sources=["cisa_kev"], cves=[record.cveID for record in item.vulnerabilities])
@@ -137,13 +140,6 @@ def export_backup(storage, selected=None):
     return Backup(version=1, entries=entries)
 
 
-def validate_restored_link(source, cve, url, sources):
-    if source == "nvd" and cve and url == f"https://nvd.nist.gov/vuln/detail/{cve}":
-        return
-    config = sources.get(source, {})
-    validate_source_url(url, config.get("allowed_hosts", []) if isinstance(config, dict) else [])
-
-
 def restore_backup(storage, backup):
     pending = {}
     seen = set()
@@ -164,15 +160,12 @@ def restore_backup(storage, backup):
                 staged._atomic_write(path, content)
                 staged._atomic_write(path.with_suffix(".sha256"), entry.sha256.encode("ascii"))
                 restored = read_entry(staged, entry.category, entry.name)
-                if entry.category == "research":
-                    for evidence in restored.evidence:
-                        validate_restored_link(evidence.source_id, evidence.cve, evidence.url, sources)
-                elif entry.category == "processed":
+                if entry.category == "processed":
                     for record in restored.records:
                         source = record.source
-                        validate_restored_link(source.source_id, record.cve_id, str(source.source_url), sources)
+                        validate_source_reference(source.source_id, record.cve_id, str(source.source_url), sources)
                         if source.article_url:
-                            validate_restored_link(source.source_id, record.cve_id, str(source.article_url), sources)
+                            validate_source_reference(source.source_id, record.cve_id, str(source.article_url), sources)
                 sidecar = target.with_suffix(".sha256")
                 if any(item.exists() or item.is_symlink() for item in (target, sidecar)):
                     if storage.verified_bytes(target) != content:

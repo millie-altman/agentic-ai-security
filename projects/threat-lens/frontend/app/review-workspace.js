@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { AssessmentStatement, CitationEvidence } from "./citation-evidence";
 import { Preview } from "./editorial-workspace";
 import {
   decideReview, markPublished, openReview, reviseArticle, reviewArticles, saveManualDraft,
@@ -87,9 +88,9 @@ export default function ReviewWorkspace({ initial, initialDetail, publishing }) 
 
   return <>
     <header className="section-header">
-      <h1>{publishing ? "Local Publishing" : "Human Review"}</h1>
+      <h1>{publishing ? "Publishing" : "Human Review"}</h1>
       <p>{publishing ? "Record an article you have already published externally." : "Review the exact Markdown before approving it."}</p>
-      <a href={publishing ? "/human-review" : "/publishing"}>{publishing ? "Human Review" : "Local Publishing"}</a>
+      <a href={publishing ? "/human-review" : "/publishing"}>{publishing ? "Human Review" : "Publishing"}</a>
     </header>
     <div className="review-columns">
       {[["draft", "Drafts"], ["finished", "Finished articles"], ["published", "Published articles"]].map(([key, label]) => (
@@ -113,22 +114,31 @@ export default function ReviewWorkspace({ initial, initialDetail, publishing }) 
       {detail.review.published_url && <a href={detail.review.published_url} target="_blank" rel="noopener noreferrer">External publication ↗</a>}
       {detail.review.published_date && <p>External publication date {detail.review.published_date}</p>}
       <div className="editorial-buttons">
-        <button className="button" disabled={pending || detail.review.verified === false} onClick={copy}>Copy Markdown</button>
-        <button className="button" disabled={pending || detail.review.verified === false} onClick={download}>Download Markdown</button>
+        <button className="button" disabled={pending || changed || detail.review.verified === false} onClick={copy}>Copy Markdown</button>
+        <button className="button" disabled={pending || changed || detail.review.verified === false} onClick={download}>Download Markdown</button>
         {!publishing && mutable && <button className="button" disabled={pending} onClick={() => setEditing(!editing)}>
           {editing ? "Hide editor" : "Manual Editing"}
         </button>}
       </div>
       {editing && <>
         <label>Markdown<textarea rows={10} maxLength={14000} value={markdown} onChange={e => setMarkdown(e.target.value)} /></label>
-        <button className="button" disabled={pending || !changed || !markdown.trim()} onClick={() => save(false)}>Save Manual Revision</button>
+        <button className="button" disabled={pending || (!changed && !detail.citations.needs_references) || !markdown.trim()} onClick={() => save(false)}>Save Manual Revision</button>
       </>}
       <h3>Preview</h3>
-      <Preview markdown={markdown} />
+      <Preview markdown={markdown} evidence={detail.evidence} />
+      {detail.citations.issues.length > 0 && <div>
+        <h3>Citation review</h3>
+        <ul>{detail.citations.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>
+      </div>}
+      <CitationEvidence evidence={detail.evidence} anchor={detail.draft.draft_id} used={detail.citations.used} />
+      <h3>AI assessment uncertainties</h3>
+      {detail.uncertainties.length ? detail.uncertainties.map((item, index) =>
+        <AssessmentStatement key={index} statement={item} anchor={detail.draft.draft_id} />
+      ) : <p>No uncertainties were recorded in the assessment.</p>}
       {!publishing && mutable && <>
         <label>Review feedback<textarea rows={3} maxLength={1000} value={feedback} onChange={e => setFeedback(e.target.value)} /></label>
         <div className="editorial-buttons">
-          <button className="button" disabled={pending || changed || status !== "draft"} onClick={() => decide("approve")}>Approve</button>
+          <button className="button" disabled={pending || changed || status !== "draft" || !detail.citations.valid} onClick={() => decide("approve")}>Approve</button>
           <button className="button" disabled={pending || changed || status === "rejected"} onClick={() => decide("reject")}>Reject</button>
           <button className="button" disabled={pending || !feedback.trim() || !markdown.trim()} onClick={() => save(true)}>Request AI Revision</button>
         </div>
@@ -139,7 +149,7 @@ export default function ReviewWorkspace({ initial, initialDetail, publishing }) 
         <label className="publication-confirm"><input type="checkbox" checked={confirm} onChange={e => setConfirm(e.target.checked)} />
           I confirm this exact approved article has already been published externally.
         </label>
-        <button className="button" disabled={!confirm || pending} onClick={publish}>Mark as Published</button>
+        <button className="button" disabled={!confirm || pending || !detail.citations.valid} onClick={publish}>Mark as Published</button>
       </>}
       <h3>Revision history</h3>
       <ol>{detail.revisions.map(item => <li key={item.draft_id}>

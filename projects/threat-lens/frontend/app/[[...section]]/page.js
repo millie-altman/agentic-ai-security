@@ -1,23 +1,27 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { loadIntelligence } from "../intelligence-api";
 import { searchResearchRecords } from "../research-actions";
+import CatalogSelection from "../catalog-selection";
+import Settings from "../settings";
 import ResearchForm from "../research-form";
 import EditorialWorkspace from "../editorial-workspace";
 import { editorialStatus } from "../editorial-actions";
 import { openReview, reviewArticles } from "../editorial-actions";
 import ReviewWorkspace from "../review-workspace";
 import LibraryPage from "../library-page";
+import { RefreshIntelligence } from "../library-actions";
 
 export const dynamic = "force-dynamic";
 
 const sections = [
-  ["", "Overview", "◈"],
   ["intelligence", "Intelligence", "◎"],
-  ["library", "Snapshots and Research Library", "▧"],
+  ["library", "Snapshots & Research Library", "▧"],
   ["research", "Research", "⌕"],
   ["reports", "Reports", "▤"],
   ["human-review", "Human Review", "◇"],
   ["publishing", "Publishing", "↗"],
+  ["settings", "Settings", "⚙"],
 ];
 
 const pageSize = 25;
@@ -35,9 +39,9 @@ function Sidebar({ active }) {
       <a className="brand" href="/"><span aria-hidden="true">◈</span>ThreatLens</a>
       <nav aria-label="Dashboard">
         {sections.map(([slug, label, icon]) => (
-          <a href={"/" + slug} key={label} aria-current={slug === active ? "page" : undefined}>
+          <Link href={"/" + slug} key={label} aria-current={slug === active ? "page" : undefined}>
             <span aria-hidden="true">{icon}</span>{label}
-          </a>
+          </Link>
         ))}
       </nav>
       <div className="local"><span aria-hidden="true" />Local workspace</div>
@@ -53,18 +57,20 @@ function Status({ data }) {
   return null;
 }
 
-function Records({ records }) {
+function Records({ records, selectable = false }) {
   return (
     <div className="table-scroll">
       <table aria-label="Intelligence records">
         <thead><tr>
-          <th scope="col">Record</th><th scope="col">Source</th><th scope="col">CVSS</th>
+          {selectable && <th scope="col">Select</th>}<th scope="col">Record</th><th scope="col">Published (UTC)</th><th scope="col">Source</th><th scope="col">CVSS</th>
           <th scope="col">EPSS probability</th><th scope="col">EPSS percentile</th>
           <th scope="col">Scoring date</th><th scope="col">CISA KEV</th>
         </tr></thead>
         <tbody>
           {records.map((record) => (
             <tr key={record.record_id}>
+              {selectable && <td><input type="checkbox" name="record_id" value={record.record_id}
+                aria-label={`Select ${record.title}`} /></td>}
               <td>
                 <details>
                   <summary>
@@ -79,6 +85,7 @@ function Records({ records }) {
                   {record.remediation_due_date && <p><strong>Due date</strong> {record.remediation_due_date}</p>}
                 </details>
               </td>
+              <td className="date">{record.source.source_published_at ? new Date(record.source.source_published_at).toISOString().slice(0, 10) : "Unavailable"}</td>
               <td><SourceLink source={record.source} /></td>
               <td>
                 {record.cvss_score == null ? "Unavailable" : (
@@ -89,7 +96,7 @@ function Records({ records }) {
               <td>{record.epss ? formatPercent.format(record.epss.probability) : "Unavailable"}</td>
               <td>{record.epss ? formatPercent.format(record.epss.percentile) : "Unavailable"}</td>
               <td className="date">{record.epss?.scoring_date || "Unavailable"}</td>
-              <td>{kevStatus(record)}</td>
+              <td><span className="catalog-status" data-status={kevStatus(record)}>{kevStatus(record)}</span></td>
             </tr>
           ))}
         </tbody>
@@ -99,8 +106,8 @@ function Records({ records }) {
 }
 
 function kevStatus(record) {
-  if (record.kev_listed === true || (record.source.source_id === "cisa_kev" && record.known_exploited)) return "Listed";
   if (record.kev_listed === false) return "Unlisted";
+  if (record.kev_listed === true || (record.source.source_id === "cisa_kev" && record.known_exploited)) return "Listed";
   return "Unavailable";
 }
 
@@ -126,6 +133,7 @@ function Overview({ data }) {
           <h1>Overview</h1>
           <p>Track vulnerabilities, advisories, and security news from authorized sources.</p>
           <a className="button" href="/intelligence">Browse intelligence <span aria-hidden="true">↗</span></a>
+          <RefreshIntelligence label="Update Intelligence" />
         </div>
       </header>
       <div className="metrics">
@@ -143,43 +151,93 @@ function Overview({ data }) {
   );
 }
 
-function Intelligence({ data, query, source, offset }) {
+const catalogFields = {
+  topic: ["Topic", { vulnerability: "Vulnerabilities", security_advisory: "Security advisories",
+    threat_actor: "Threat actors", incident: "Incidents", indicator: "Indicators", news: "News", research: "Research" }],
+  severity: ["CVSS severity", { critical: "Critical", high: "High", medium: "Medium", low: "Low", none: "None", unknown: "Unknown" }],
+  kev: ["CISA KEV", { listed: "Listed", unlisted: "Unlisted", unknown: "Unavailable" }],
+  sort: ["Sort by", { recent: "Newest first", oldest: "Oldest first", title: "Title A–Z", cvss: "Highest CVSS", epss: "Highest EPSS" }],
+};
+const rangeFields = {
+  published_from: ["Published from (UTC)", "date"],
+  published_to: ["Published through (UTC)", "date"],
+  epss_min: ["Minimum EPSS (%)", "number"],
+  epss_max: ["Maximum EPSS (%)", "number"],
+};
+
+function catalogFilters(params) {
+  const result = {};
+  for (const [name, value] of Object.entries(params)) {
+    if (typeof value !== "string" || !value) continue;
+    if (name === "q") result.q = Array.from(value).slice(0, 100).join("");
+    if (name === "source" && /^[a-z0-9_-]{1,60}$/.test(value)) result.source = value;
+    if (Object.hasOwn(catalogFields, name) && Object.hasOwn(catalogFields[name][1], value)) result[name] = value;
+    if (Object.hasOwn(rangeFields, name)) {
+      const type = rangeFields[name][1];
+      if (type === "date" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+          !value.startsWith("0000") && !Number.isNaN(Date.parse(value)) &&
+          new Date(value).toISOString().slice(0, 10) === value) result[name] = value;
+      if (type === "number" && /^\d{1,3}(\.\d{1,6})?$/.test(value) && Number(value) <= 100) result[name] = value;
+    }
+  }
+  return result;
+}
+
+function Intelligence({ data, filters, offset }) {
   function pageLink(nextOffset) {
-    return "/intelligence?" + new URLSearchParams({ q: query, source, offset: nextOffset });
+    return "/intelligence?" + new URLSearchParams({ ...filters, offset: nextOffset });
   }
 
   return (
     <>
       <header className="section-header">
-        <p className="eyebrow">Source catalog</p>
         <h1>Intelligence</h1>
-        <p>Browse the latest local snapshot and inspect source details.</p>
+        <p>Explore the latest verified snapshot and select records for research or reporting.</p>
+        <RefreshIntelligence label="Update Intelligence" />
       </header>
       <section className="panel">
         <form className="search" method="get" action="/intelligence">
-          <div>
-            <label>Search the catalog
-              <input name="q" maxLength={100} defaultValue={query} placeholder="CVE, title, vendor or product" />
+          <div className="catalog-fields">
+            <label>Keyword
+              <input name="q" maxLength={100} defaultValue={filters.q} placeholder="CVE, title, vendor or product" />
             </label>
             <label>Source
-              <select name="source" defaultValue={source}>
+              <select name="source" defaultValue={filters.source || ""}>
                 <option value="">All sources</option>
                 {Object.entries(data.sources || {}).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
               </select>
             </label>
-            <button className="button" type="submit">Search</button>
-            {(query || source) && <a href="/intelligence">Clear</a>}
+            {Object.entries(catalogFields).map(([name, [label, values]]) => (
+              <label key={name}>{label}
+                <select name={name} defaultValue={filters[name] || (name === "sort" ? "recent" : "")}>
+                  {name !== "sort" && <option value="">Any</option>}
+                  {Object.entries(values).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+                </select>
+              </label>
+            ))}
+            {Object.entries(rangeFields).map(([name, [label, type]]) => (
+              <label key={name}>{label}
+                <input name={name} type={type} defaultValue={filters[name]} {...(type === "number" ? { min: 0, max: 100, step: 0.000001 } : {})} />
+              </label>
+            ))}
           </div>
+          <div><button className="button" type="submit">Apply filters</button>
+            <a href="/intelligence">Reset filters</a></div>
         </form>
         <Status data={data} />
-        {data.records?.length > 0 && <Records records={data.records} />}
-        {data.snapshot && !data.records.length && <p className="notice">No records on this page.</p>}
+        {data.records?.length > 0 && <CatalogSelection key={pageLink(offset) + data.snapshot} snapshot={data.snapshot}>
+          <Records records={data.records} selectable />
+        </CatalogSelection>}
+        {data.snapshot && !data.records.length && <p className="notice">
+          {data.matched ? "This results page is empty. Return to the first page."
+            : data.total ? "No records match these filters." : "This snapshot contains no records."}
+        </p>}
         {data.snapshot && (
           <nav className="pager" aria-label="Results pages">
             <span>{data.records.length ? `${offset + 1}–${offset + data.records.length} of ` : ""}{formatCount.format(data.matched)} matches</span>
             <div>
-              {offset > 0 && <a className="button" href={pageLink(Math.max(0, offset - pageSize))}>Previous</a>}
-              {offset + pageSize < data.matched && <a className="button" href={pageLink(offset + pageSize)}>Next</a>}
+              {offset > 0 && <Link className="button" href={pageLink(data.records.length ? Math.max(0, offset - pageSize) : 0)}>{data.records.length ? "Previous" : "First page"}</Link>}
+              {offset + pageSize < data.matched && <Link className="button" href={pageLink(offset + pageSize)}>Next</Link>}
             </div>
           </nav>
         )}
@@ -191,20 +249,17 @@ function Intelligence({ data, query, source, offset }) {
 export default async function Dashboard({ params, searchParams }) {
   const { section = [] } = await params;
   const active = section[0] || "";
-  const current = sections.find(([slug]) => slug === active);
-  if (!current || section.length > 1) notFound();
-  const [, label, , planned] = current;
+  if (section.length > 1 || (active && !sections.some(([slug]) => slug === active))) notFound();
   const filters = await searchParams;
-  const query = typeof filters.q === "string" ? Array.from(filters.q).slice(0, 100).join("") : "";
-  const source = typeof filters.source === "string" && /^[a-z0-9_-]{1,60}$/.test(filters.source) ? filters.source : "";
+  const catalog = catalogFilters(filters);
   const offset = typeof filters.offset === "string" && /^\d{1,7}$/.test(filters.offset)
-    ? Math.min(Number(filters.offset), 1_000_000)
-    : 0;
+    ? Math.min(Number(filters.offset), 1_000_000) : 0;
   const data = active === "" || active === "intelligence" ? await loadIntelligence(
-    active ? { q: query, source, offset, limit: pageSize } : { limit: 6 },
+    active ? { ...catalog, offset, limit: pageSize } : { limit: 6 },
   ) : null;
-  const researchRecords = active === "research" ? await searchResearchRecords("") : null;
-  const editorial = active === "reports" ? await editorialStatus() : null;
+  const destination = active === "research" || (active === "reports" && filters.record_id !== undefined);
+  const selected = destination ? await searchResearchRecords("", filters) : null;
+  const editorial = ["reports", "settings"].includes(active) ? await editorialStatus() : null;
   const review = ["human-review", "publishing"].includes(active) ? await reviewArticles() : null;
   const linked = review?.articles?.find(item => item.draft_id === filters.draft);
   const initialDetail = linked ? await openReview(linked.draft_id) : null;
@@ -213,22 +268,18 @@ export default async function Dashboard({ params, searchParams }) {
     <div className="shell">
       <Sidebar active={active} />
       <main>
-        {planned ? (
-          <section className="section-header">
-            <span className="planned">Not implemented</span>
-            <h1>{label}</h1>
-            <p>{planned}</p>
-          </section>
+        {active === "settings" ? (
+          <Settings initial={editorial} />
         ) : active === "library" ? (
           <LibraryPage filters={filters} />
         ) : active === "research" ? (
-          <ResearchForm initialPage={researchRecords} />
+          <ResearchForm initialPage={selected} />
         ) : active === "reports" ? (
-          <EditorialWorkspace initial={editorial} />
+          <EditorialWorkspace initial={editorial} selection={selected} />
         ) : review ? (
           <ReviewWorkspace initial={review} initialDetail={initialDetail} publishing={active === "publishing"} />
         ) : active ? (
-          <Intelligence data={data} query={query} source={source} offset={offset} />
+          <Intelligence data={data} filters={catalog} offset={offset} />
         ) : <Overview data={data} />}
       </main>
     </div>

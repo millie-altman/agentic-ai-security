@@ -3,12 +3,11 @@
 *Security-first cyber threat intelligence platform designed for agentic AI integration.*
 
 **Version target:** v0.1.0 — Secure Intelligence Collection Foundation  
-**Status:** Release preparation | Phase 1  
+**Status:** Local workbench implemented through Phase 8 | Release preparation
+
 **Project:** Agentic AI Security Lab · Cyber Grad Chronicles
 
-ThreatLens collects, verifies, and displays cyber threat intelligence. The local Research page can also produce a supervised AI assessment of a topic and selected records.
-
-The dashboard displays the latest intelligence snapshot. Research supports topics, CVEs, record selection, and cited assessments. Reports provides drafting, Human Review handles decisions and revisions, and Publishing records publication confirmed by the operator.
+ThreatLens collects authorized cyber threat intelligence and keeps a verified local history. The workbench supports local search and comparison, on-demand AI research and drafting, human review, and Markdown export with publication recorded by the operator.
 
 ## Original project proposal
 
@@ -19,6 +18,8 @@ The long-term vision is an agentic AI-powered cyber threat intelligence platform
 3. **Professional portfolio:** demonstrate agentic AI engineering, cybersecurity, automation, and secure system design.
 
 ### Proposed capabilities
+
+The status column records the original foundation-stage assessment. The roadmap below tracks subsequent implementation.
 
 | Capability | Intended outcome | Current status |
 |---|---|---|
@@ -40,7 +41,7 @@ The long-term vision is an agentic AI-powered cyber threat intelligence platform
 - Hash-pinned bootstrap, runtime and development dependencies; clean-environment rebuilds and vulnerability assessments.
 - GitHub Actions security gates, independent evidence validation and a controlled hosted failure test.
 
-### Verification baseline
+### Historical hosted verification baseline
 
 | Metric | Result |
 |---|---:|
@@ -62,14 +63,16 @@ Hosted assessment baseline: November 28, 2026. Historical live results are not c
 
 ```mermaid
 flowchart LR
-    C[CISA KEV, NVD and authorized feeds] -->|HTTPS| A[Secure collectors]
-    A --> V[Schema validation]
-    V --> N[Normalize and verify]
-    N --> E[Match FIRST EPSS and KEV by CVE]
-    E --> D[Deduplicate and verify]
-    D --> S[JSON snapshots and SHA-256]
-    S --> R[Reload and verify]
-    R --> O[Collection summary]
+    S[CISA KEV, NVD, approved feeds and FIRST EPSS] --> C[Authorized collectors]
+    C --> M[Validate, enrich and merge by source identity]
+    P[Previous verified snapshot] --> M
+    M --> D[Versioned JSON and SHA-256 sidecars]
+    D --> F[Loopback FastAPI and Next.js]
+    F --> L[Search, compare and inspect evidence]
+    F -->|Explicit research or writing action| A[Budgeted tool-free Responses API]
+    A --> R[Validated research and cited draft revisions]
+    R --> H[Human approves exact Markdown]
+    H --> E[Markdown export and local publication record]
 ```
 
 `main.py` starts the collection workflow in `src/workflow.py`. Configuration authorizes sources and sets resource limits. The application treats external content as data. See [architecture](docs/architecture.md) for the full system and CI design.
@@ -160,25 +163,41 @@ Collections keep their records and source status in one timestamped snapshot. Ol
 
 Use **Export snapshots and research** to download raw and processed snapshots, research entries, and their checksums in one JSON backup. Use **Restore backup** to import that file. Restoration verifies every entry before adding files, keeps identical IDs and content once, and rejects conflicting IDs or corrupt data. The backup limit is 80 MiB and 2,000 entries. A snapshot preview can also export a single entry as a restorable backup. Article files, approval records, provider credentials, and usage settings stay outside the archive. Browsing, previews, downloads, and backup operations make no provider calls.
 
+Use **Update Intelligence** on Overview or Intelligence, or **Refresh Intelligence** in the library, to run the same collection pipeline as `python main.py`. The CLI and dashboard save a new verified snapshot and retain the latest valid records when a feed rolls over or a source fails. NVD looks for modifications within the previous 24 hours and uses bounded pagination. RSS and Atom accept recent publication or modification timestamps from approved feeds. The collection status shows missing sources and bounded partial results.
+
+Use **View Snapshot** to inspect the collection date, integrity, source status, and change counts. **Compare Snapshots** reports added, updated, and absent records between two verified collections. Fetch timestamps and KEV catalog revisions alone do not count as record changes. **AI Analyze Snapshot** saves a separate assessment of a bounded selection from the chosen snapshot. Refresh uses no AI, and opening or reloading the dashboard starts neither action.
+
 ### Local dashboard
 
 From `projects/threat-lens`, activate the Python virtual environment with either lock installed as described above. With Node.js 22 or newer available, run:
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-npm ci --ignore-scripts
-npm run dev
+npm.cmd ci --ignore-scripts
+npm.cmd run dev
 ```
 
-Open [the dashboard](http://127.0.0.1:3000). The command runs Next.js on port 3000 and FastAPI on port 8000, both bound to `127.0.0.1`. Set `PORT` and `UVICORN_PORT` before starting to change the respective ports. Press Ctrl+C to stop both. The API exposes `GET /health` and `GET /intelligence` with optional `q`, `source`, `limit`, and `offset` parameters.
+Open [the dashboard](http://127.0.0.1:3000). The command runs Next.js on port 3000 and FastAPI on port 8000, both bound to `127.0.0.1`. Set `PORT` and `UVICORN_PORT` before starting to change the respective ports. Press Ctrl+C to stop both. The API exposes `GET /health` and `GET /intelligence`. The catalog applies filters before sorting and pagination.
 
-To refresh data, run `python main.py` in another activated terminal and reload the browser. The dashboard can run offline against existing snapshots. Missing scores display as **Unavailable**, and KEV shows **Listed** or **Unlisted** only when catalog evidence supports that status.
+Use **Update Intelligence** in the dashboard or run `python main.py` in another activated terminal. The CLI and dashboard use the same collection pipeline. It merges recent observations with the newest verified baseline, retains earlier observations, and records source status plus added and updated counts. The dashboard can run offline against existing snapshots. Missing scores display as **Unavailable**, and KEV shows **Listed** or **Unlisted** only when catalog evidence supports that status.
 
-The dashboard lives in `frontend/app/` and the API in `src/api.py`. The CLI calls `src/workflow.py`, which uses `src/collectors/`, `src/normalizers/`, `src/schemas/`, and `src/storage.py`. Local snapshots and generated reports live under `data/`. The Python requirements and hash locks live under `docs/`. Use `npm run build` to check the frontend build.
+The dashboard lives in `frontend/app/` and the API in `src/api.py`. The CLI calls `src/workflow.py`, which uses `src/collectors/`, `src/normalizers/`, `src/schemas/`, and `src/storage.py`. Local snapshots and generated reports live under `data/`. The Python requirements and hash locks live under `docs/`. Use `npm.cmd run build` to check the frontend build.
+
+| Dashboard page | Purpose |
+|---|---|
+| Intelligence | Browse the latest verified snapshot. Search and sort records, or filter by source, topic, inclusive UTC publication dates, CVSS severity, EPSS percentage, and KEV status. Send up to eight records from one page to Research or Reports. |
+| Snapshots & Research Library | Search historical snapshots and assessments, inspect original JSON and source citations, compare two collections, and export or restore backups. **Analyze this snapshot** explicitly requests AI analysis of the selected collection. |
+| Research | Start a cited assessment using a topic, CVEs, or selected records. Successful findings become part of the research history. |
+| Reports | Generate technical briefs, executive summaries, or public articles from saved research or fresh inputs. Preview, revise, and export Markdown drafts. |
+| Human Review | Inspect the exact Markdown, source evidence, and citation warnings. Approve, reject, or request changes. |
+| Publishing | Copy or download approved Markdown and record publication after it takes place externally. |
+| Settings | Check AI availability, change the local AI preference, and inspect daily usage. |
+
+The ThreatLens logo opens the Overview. Topic filters use each record's stored intelligence type. The destination checks record selections against the current snapshot. Search, navigation, handoff, comparison, and collection use local logic. Research, drafting, and requested AI revisions require an explicit submission.
 
 ### Run research
 
-Set `OPENAI_API_KEY` and `OPENAI_MODEL` in ThreatLens's existing `.env` file. Use a model your API project can access that supports Responses Structured Outputs. Process environment values take precedence. The server reads settings on first use and reuses its client. Restart it after changing credentials or the model. Set `ai.enabled: false` in `config/settings.yaml` to disable research.
+Set `OPENAI_API_KEY` and `OPENAI_MODEL` in ThreatLens's existing `.env` file. Use a model your API project can access that supports Responses Structured Outputs. Process environment values take precedence. The server reads settings on first use and reuses its client. Restart it after changing credentials or the model. Set `ai.enabled: false` in `config/settings.yaml` to disable all AI execution.
 
 Open **Research** in the dashboard. Enter a topic of up to 500 characters, select up to eight records, or use both. Starting research sends the topic and bounded excerpts from the matched public-source records to OpenAI. A topic with no local match can still return a general assessment, with the evidence gap shown. The collection pipeline and Intelligence dashboard work without OpenAI credentials.
 
@@ -186,19 +205,19 @@ Results show source-reported facts separately from model assessments. Citation l
 
 ### Write and revise articles
 
-Open **Reports**. Select saved research and use **Generate Article from Existing Research**, or enter one or more comma- or space-separated CVEs, a topic, or both and use **Research & Write**. Choose a technical brief, executive summary, or public article and optionally enter writing instructions. A combined request reuses matching validated research from the current snapshot when available.
+Open **Reports**. Select saved research and use **Generate Article from Existing Research**, or enter one or more comma- or space-separated CVEs, a topic, or both and use **Research & Write**. Records sent from Intelligence can also serve as the inputs for **Research & Write**. Choose a technical brief, executive summary, or public article and optionally enter writing instructions. A combined request reuses matching validated research from the current snapshot when available.
 
 Use **Manual Editing** to edit or save a local revision, or enter feedback and explicitly select **Request AI Edits**. Saves create new draft revisions with a reference to the previous draft. The Markdown and checked metadata live in `data/articles/drafts/`.
 
 ### Review and record publication
 
-Open **Human Review**, select a draft, and preview its Markdown. Approve the saved revision or reject it with optional feedback. Manual changes create a new revision and revoke an earlier approval. Rejected articles need a new revision before approval. Review history preserves decisions, feedback and content hashes. Only **Request AI Revision** can use API credits in this review workflow.
+Open **Human Review**, select a draft, and preview its Markdown. Inspect linked evidence and citation warnings, then approve the saved revision or reject it with optional feedback. Approval requires a verified inline citation and References section. Manual changes create a new revision and revoke an earlier approval. Rejected articles need a new revision before approval. Review history preserves decisions, feedback and content hashes. Only **Request AI Revision** can use API credits in this review workflow.
 
 Approval binds the revision to the SHA-256 of its exact UTF-8 Markdown bytes and writes the finished file to `data/articles/finished/<article-id>.md`. An existing destination or duplicate approved hash blocks the operation. Copy and download are available from the preview. A failed integrity check blocks export and publication in the review dashboard.
 
 After you publish the approved Markdown externally, open **Publishing**, select the finished article, confirm that you published those exact bytes, and select **Mark as Published**. The application moves the checked file to `data/articles/published/<article-id>.md`. You can record the external HTTPS URL and date. This operation records work you completed outside ThreatLens. It performs no network publishing.
 
-The Reports switch enables or disables new AI requests across Research and Reports. You can still open and manually edit drafts while AI is disabled. The server accepts up to 20 explicit AI requests and reserves up to 30 provider call slots per UTC day. A combined operation reserves two slots if it needs new research. Provider-reported tokens, including tokens from rejected outputs if reported, appear in Reports. Failed requests still consume their reservations. The server rejects reused request IDs and identical submissions within 60 seconds. In-progress requests are allowed to finish when the switch changes.
+The Settings switch controls new AI requests across Research, historical snapshot analysis, Reports, and AI revisions. The YAML setting must also allow AI. You can still open and manually edit drafts while AI is disabled. The server accepts up to 20 explicit AI requests and reserves up to 30 provider call slots per UTC day. A combined operation reserves two slots if it needs new research. Provider-reported tokens, including tokens from rejected outputs if reported, appear in Settings. Failed requests still consume their reservations. The server rejects reused request IDs and identical submissions within 60 seconds. In-progress requests are allowed to finish when the switch changes.
 
 ### Development verification
 
@@ -211,6 +230,8 @@ In a separate fresh Python 3.12.10 environment, install the bootstrap lock as ab
 & $python -m pytest tests/security/test_ci_evidence.py -v --cov=scripts --cov-branch --cov-report=term-missing --cov-fail-under=98
 & $python -m pytest tests/ -v --cov=src --cov=main --cov-branch --cov-report=term-missing --cov-fail-under=98
 ```
+
+The Phase 8 local run passed 500 tests, including 380 application tests and 120 CI evidence tests. Combined statement and branch coverage was 98.36% for the application and 98.67% for the CI evidence module, exceeding both 98% gates. Bandit, the five Python audits, npm audit, the production build, and independent validation of all nine fresh reports passed. The loopback HTTP checks covered every page and both record handoffs with unchanged AI usage. See the [verification record](docs/development-log.md#local-verification) for scope and results.
 
 ## CI/CD security
 
@@ -231,7 +252,7 @@ The [ThreatLens CI workflow](../../.github/workflows/threatlens-ci.yml) provisio
 | API abuse | Bounded collection and research requests, output token limits, timeouts and retries |
 | Sensitive data exposure | Ignored secrets and sanitized errors; future output filtering |
 
-Collection limits NVD to one page of 250 CVEs published in the previous 24 hours and each RSS feed to 40 items dated within 14 days. CVE enrichment uses exact identifier matching. Historical correlation, cross-source claim verification, and coordinated rate limits across separate CLI runs remain future work. The project assumes a trusted local workstation and has no strict end-to-end collection deadline, network-level egress enforcement, transactional multi-file persistence, or authenticated snapshot or CI report provenance.
+NVD collects CVEs modified in the trailing 24 hours, with up to eight pages of 250. RSS and Atom use publication and update dates within a 14-day window, with up to 40 items per feed. These bounded windows can leave gaps after downtime, upstream truncation, or an outage. CVE enrichment uses exact identifier matching. Historical correlation, cross-source claim verification, and coordinated rate limits across separate CLI runs remain future work. The project assumes a trusted local workstation and has no strict end-to-end collection deadline, network-level egress enforcement, transactional multi-file persistence, or authenticated snapshot or CI report provenance.
 
 ## Development roadmap
 
@@ -250,24 +271,38 @@ Collection limits NVD to one page of 250 CVEs published in the previous 24 hours
 
 ### Phase 3 — Agentic workflows
 - [ ] LangGraph orchestration and specialized agents
-- [ ] Workflow state, persistence and human-in-the-loop review
+- [x] Local workflow state, persistence and human review
 - [ ] Agent failure handling and retries
 
 ### Phase 4 — AI security engineering
 - [x] Foundational system threat model
-- [ ] Extend threat model for active AI components
-- [ ] Prompt injection defenses, least-privilege agent tools
-- [ ] Hallucination and attribution evaluations, audit logging and API budgets
+- [x] Extend threat model for active AI components
+- [x] Separate untrusted input from instructions and run the model with zero tools
+- [x] Citation validation, review history and API usage budgets
+- [ ] Live model hallucination, attribution and prompt-injection evaluations
 
 ### Phase 5 — Dashboard and reporting
 - [x] Local Next.js dashboard and read-only snapshot API
 - [x] Research form and cited results
-- [ ] Technical briefs and public summaries
-- [ ] Markdown/JSON report exports and review queue
+- [x] Technical briefs, executive summaries and public articles
+- [x] Markdown export, review queue and local publication recording
 
 ### Phase 6 — Portfolio publication
 - [x] Foundational functional/security evaluations and architecture diagrams
 - [ ] Complete AI evaluations, record demonstration, publish sanitized portfolio and CGC Research Lab write-up
+
+### Phase 7 - Persistent intelligence and research history
+
+- [x] Verified snapshot fallback, library search, original JSON, backup export and restore
+- [x] Research history with snapshot provenance, usage, and linked article status
+
+### Phase 8 - Incremental updates, citation transparency and workbench refinement
+
+- [x] Explicit refresh, incremental merge, deterministic deduplication, and snapshot comparison
+- [x] Source-linked citations, reviewer evidence and warnings, and approval tied to exact Markdown
+- [x] Seven-page navigation, metadata filters, pagination, and selection handoff
+- [x] Operator, architecture, threat model, dependency, and lab documentation
+- [ ] Broader source coverage, cross-source claim verification, and production deployment evaluation
 
 ## Documentation
 

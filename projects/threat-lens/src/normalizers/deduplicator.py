@@ -17,6 +17,13 @@ from src.schemas.intelligence import IntelligenceRecord
 logger = logging.getLogger(__name__)
 
 
+def is_newer(record: IntelligenceRecord, existing: IntelligenceRecord) -> bool:
+    current, previous = record.source.source_updated_at, existing.source.source_updated_at
+    if current is not None and previous is not None and current != previous:
+        return current > previous
+    return record.source.collected_at > existing.source.collected_at
+
+
 class IntelligenceDeduplicator:
     """Remove duplicate standardized intelligence records."""
 
@@ -26,21 +33,19 @@ class IntelligenceDeduplicator:
     ) -> list[IntelligenceRecord]:
         """Retain the latest collected record for each identity."""
 
-        unique_records: dict[UUID, IntelligenceRecord] = {}
+        unique_records: dict[tuple[str, UUID], IntelligenceRecord] = {}
 
         for record in records:
 
-            existing = unique_records.get(record.record_id)
+            key = (record.source.source_id, record.record_id)
+            existing = unique_records.get(key)
 
             if existing is None:
-                unique_records[record.record_id] = record
+                unique_records[key] = record
                 continue
 
-            if (
-                record.source.collected_at
-                > existing.source.collected_at
-            ):
-                unique_records[record.record_id] = record
+            if is_newer(record, existing):
+                unique_records[key] = record
 
         result = list(unique_records.values())
 

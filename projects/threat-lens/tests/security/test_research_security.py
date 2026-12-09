@@ -139,11 +139,11 @@ async def test_one_research_request_runs_at_a_time(research_workspace, monkeypat
     release = Event()
     original = api.research
 
-    def blocked(*args):
+    def blocked(*args, **kwargs):
         entered.set()
         if not release.wait(3):
             raise RuntimeError("Test did not release research.")
-        return original(*args)
+        return original(*args, **kwargs)
 
     async def start():
         assert (await workspace.client.post("/research", json=workspace.payload)).status_code == 201

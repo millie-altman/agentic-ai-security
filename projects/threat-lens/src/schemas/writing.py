@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 from src.schemas.research import ResearchRequest
 
 ArticleFormat = Literal["technical_brief", "executive_summary", "public_article"]
+MAX_ARTICLE_CHARS = 14000
 
 
 class WriteRequest(BaseModel):
@@ -26,7 +27,7 @@ class EditRequest(BaseModel):
 
     request_id: UUID
     draft_id: UUID
-    markdown: str = Field(min_length=1, max_length=14000)
+    markdown: str = Field(min_length=1, max_length=MAX_ARTICLE_CHARS)
     feedback: str = Field(min_length=1, max_length=1000)
 
 
@@ -34,7 +35,7 @@ class ManualEdit(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     draft_id: UUID
-    markdown: str = Field(min_length=1, max_length=14000)
+    markdown: str = Field(min_length=1, max_length=MAX_ARTICLE_CHARS)
 
 
 class WrittenArticle(BaseModel):
@@ -54,7 +55,7 @@ class Draft(BaseModel):
     created_at: datetime
     format: ArticleFormat
     title: str
-    markdown: str = Field(min_length=1, max_length=14000)
+    markdown: str = Field(min_length=1, max_length=MAX_ARTICLE_CHARS)
     origin: Literal["generated", "ai_revision", "manual_revision"]
     status: Literal["draft"] = "draft"
     feedback: str = ""

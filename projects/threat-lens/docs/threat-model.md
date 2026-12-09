@@ -11,7 +11,7 @@
 | Methodology | STRIDE |
 | Risk assessment | Qualitative likelihood-impact matrix |
 | Environment | Local development |
-| Status | Initial threat model |
+| Status | Original STRIDE assessment with a Phase 8 workbench update |
 
 ## 2. Executive Summary
 
@@ -718,9 +718,9 @@ Assessment date: November 25, 2026.
 
 No issues were identified by the reported Bandit scan. This does not establish the absence of vulnerabilities.
 
-## 17. Future AI Threat Assessment
+## 17. Original prospective AI threat assessment
 
-The following threats are anticipated for subsequent development phases. Their controls are requirements, not currently implemented capabilities.
+These threats and proposed controls were recorded before AI integration. Section 23 describes the implemented controls and remaining risks.
 
 | ID | Threat | Proposed Control | Priority |
 |---|---|---|---|
@@ -739,7 +739,7 @@ The following threats are anticipated for subsequent development phases. Their c
 | AI-13 | Unsafe downstream output handling | Schema validation and contextual output encoding | High |
 | AI-14 | Cross-agent trust exploitation | Explicit inter-agent authorization and message validation | High |
 
-## 18. AI Integration Security Requirements
+## 18. Original AI integration security requirements
 
 Before introducing AI-powered intelligence analysis:
 
@@ -768,7 +768,7 @@ Before introducing autonomous agents:
 - Evaluate direct and indirect prompt injection resistance.
 - Establish safe termination and failure recovery behavior.
 
-## 19. Residual Risk Treatment Roadmap
+## 19. Original residual risk treatment roadmap
 
 ### Before Foundational MVP Release
 
@@ -841,3 +841,35 @@ The architecture incorporates source authorization, input validation, resource r
 The threat model identifies residual risks that must be addressed as ThreatLens evolves into an AI-powered and agentic intelligence platform.
 
 Future development will continue to prioritize measurable security controls, evidence-backed intelligence, least privilege, and human oversight.
+
+## 23. Phase 8 workbench assessment
+
+The original STRIDE findings, ratings, and verification results above describe the foundation-stage assessment. This update covers the local workbench, incremental collection, saved evidence, and human-controlled article workflow.
+
+```mermaid
+flowchart LR
+    X[Untrusted source content] -->|Authorized HTTPS and bounded responses| C[Collector and schema checks]
+    subgraph Local[Trusted workstation]
+        C -->|Verified snapshots| S[Local files and checksums]
+        U[Operator in browser] -->|Loopback and explicit actions| A[Next.js and FastAPI]
+        S <-->|Validated local reads and writes| A
+        A --> Q[SQLite usage and approval ledger]
+        A -->|Revision, citations and hash verified| P[Finished and published Markdown]
+    end
+    A -->|Bounded topic and excerpts after explicit request| M[OpenAI Responses]
+    M -->|Untrusted output| A
+    I[Untrusted backup] -->|Manifest, schema, path and conflict checks| A
+    P -->|Manual copy or download| U
+```
+
+| Boundary or risk | Implemented controls and remaining exposure |
+|---|---|
+| Source network to collector | The source registry authorizes exact HTTPS hosts. TLS verification, disabled redirects, limited response sizes, timeouts, bounded retries and strict parsers constrain collection. The NVD key is restricted to NVD. RSS article links are validated against source host rules and displayed as references. Source reputation and transport validation establish provenance for an observation. Independent claim corroboration remains future work. |
+| Fresh data mixed with retained records | Collection merges by source and UUID, favors newer upstream revisions where comparable and preserves data across source outages or feed rollover. Source statuses, change counts, and EPSS scoring dates help reviewers identify age and partial coverage. A moving window can miss updates or preserve stale records. |
+| Browser to API | Both listeners bind to loopback and validate Host. Mutations use explicit local JSON requests with a custom header and bounded schemas. Handoffs verify snapshot and record IDs before use. These controls assume a trusted workstation. The header supplies a request precondition, and any process with local access can construct it. Multi-user authentication and reviewer identity are outside this deployment. |
+| Local storage and backup | Generated identifiers, path checks, schema validation, bounded reads, checksums, and independently atomic file writes constrain reads and restores. The newest valid snapshot can fall back to an older verified one. Restore validates source references and conflicts. An actor able to change files and sidecars can defeat checksum integrity. SQLite and filesystem changes lack a joint crash-atomic transaction. |
+| Model invocation and cost | Navigation, filtering, collection, comparison, handoff, manual edits, review, and publication recording have no model path. An explicit AI action needs both the YAML gate and local preference to allow it. A SQLite transaction reserves up to 20 requests and 30 call slots per UTC day, rejects repeated request IDs, and rejects equivalent payloads for 60 seconds. A per-process lock limits concurrent AI work. The tool-free Responses client uses bounded input and output and at most one SDK retry. Call slots track reserved operations. Actual provider attempts, usage and billing can differ. |
+| Prompt injection, disclosure, and attribution | Public-source excerpts and user inputs remain untrusted. The provider sees the submitted topic and selected excerpts. The server keeps credentials local and sets `store=False`. Provider handling depends on project settings and terms. Output validation checks structure, evidence IDs, authorized URLs and supported CVE references. Review displays excerpts, available dates and citation warnings. A structurally valid citation can still misrepresent a source. Live model robustness and false-attribution rates remain unmeasured. |
+| Approval bypass and premature distribution | The application checks active revision, verified references and the SHA-256 of exact Markdown before creating a finished copy. Editing invalidates active approval. Publication verifies the finished file and approval and records an explicit operator confirmation. Local drafts can be copied for editing and remain unapproved. The application cannot enforce how an operator uses an exported file or independently confirm publication at a supplied URL. |
+
+The Phase 8 local regression suite exercises catalog filters and bounds, snapshot integrity and fallback, backup validation, quota and duplicate handling, citation checks, revision invalidation, and exact-byte publication checks. See the [Phase 8 verification record](development-log.md#phase-8-workbench-and-documentation) for measured results and scope.

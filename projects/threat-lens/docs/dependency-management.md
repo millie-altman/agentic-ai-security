@@ -393,3 +393,20 @@ ThreatLens has established a reproducible, hash-verified Windows dependency mana
 Independent environment auditing identified a vulnerable bootstrap installer that was not captured by application dependency lock assessments. The issue was remediated through controlled packaging infrastructure management and verified through clean environment provisioning, vulnerability reassessment, and successful application execution.
 
 The next implementation milestone extends these controls through automated continuous integration and security enforcement.
+
+## 13. Phase 8 dependency and verification procedure
+
+Python runtime and development dependencies use separate hash-locked inventories, including the bootstrap installer. For a runtime-only environment, install the bootstrap lock and runtime lock. For verification, use a separate environment with the bootstrap and development locks. Run `python -m pip check` in both. The [workflow](../../../.github/workflows/threatlens-ci.yml) shows the hash-required, binary-only install commands and report names.
+
+The Next.js frontend uses the project-root `package-lock.json`. From `projects/threat-lens`, after activating a provisioned Python environment, run these commands in PowerShell.
+
+```powershell
+npm.cmd ci --ignore-scripts
+npm.cmd run dev
+```
+
+The development command starts the local frontend and API. For frontend verification, run `npm.cmd run build` and `npm.cmd audit --json`. The npm audit is a separate frontend check. The existing CI evidence validator covers the Python inventories and Python test and scan artifacts.
+
+Regenerate the five Python audit reports with `pip-audit`. Use `--require-hashes --disable-pip --strict` for the three lock audits. Use `--local --strict` with `PIPAPI_PYTHON_LOCATION` targeting each installed interpreter for the two environment audits. Generate a Bandit JSON report, pytest JUnit XML and two statement-and-branch coverage XML reports. Use `python -m scripts.validate_ci_evidence` to check the standard `ci-artifacts` bundle. The validator checks the expected packages and versions, so an audit of an outdated environment can report zero advisories and still fail the evidence gate.
+
+The Phase 8 local audits reported zero known vulnerabilities across the Python inventories and npm lock. The validator accepted all nine fresh Python evidence reports. See the [verification record](development-log.md#local-verification) for inventory counts and scope. The hosted November evidence and earlier dependency finding remain historical records. Advisory scans are point-in-time and cover reported issues for the collected package inventory.

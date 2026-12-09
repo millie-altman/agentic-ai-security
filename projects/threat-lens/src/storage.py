@@ -22,7 +22,8 @@ from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 
-from src.config_loader import PROJECT_ROOT
+from src.citations import validate_source_reference
+from src.config_loader import PROJECT_ROOT, SecurityValidationError, load_sources
 from src.schemas.research import ResearchResult
 from src.schemas.writing import Draft
 
@@ -415,7 +416,7 @@ class JSONStorage:
         names.update(path.with_suffix(".json").name for path in directory.glob("*.sha256"))
         return sorted((name for name in names if SNAPSHOT_NAMES[category].fullmatch(name)), reverse=True)
 
-    def latest_intelligence(self) -> tuple[str | None, list[IntelligenceRecord]]:
+    def latest_intelligence(self, *, require_valid: bool = True) -> tuple[str | None, list[IntelligenceRecord]]:
         """Load the newest verified snapshot, leaving rejected files in place."""
         directory = self.processed_directory
         if directory.resolve() != directory:
@@ -429,7 +430,7 @@ class JSONStorage:
                 return path.name, self.load_intelligence(path)
             except (OSError, RuntimeError, StorageError):
                 logger.warning("Unable to verify intelligence snapshot: %s", path.name)
-        if candidates:
+        if candidates and require_valid:
             raise StorageError("No intelligence snapshot could be verified.")
         return None, []
 
@@ -449,7 +450,12 @@ class JSONStorage:
         payload = self._load_json(path)
         try:
             result = ResearchResult.model_validate(payload)
-        except ValidationError as exc:
+            sources = load_sources() if result.evidence else {}
+            for item in result.evidence:
+                validate_source_reference(item.source_id, item.cve, item.url, sources)
+                if item.source_url is not None:
+                    validate_source_reference(item.source_id, item.cve, item.source_url, sources)
+        except (SecurityValidationError, ValidationError) as exc:
             raise StorageError("Stored research failed validation.") from exc
         if result.research_id != research_id:
             raise StorageError("Stored research identifier does not match.")

@@ -6,6 +6,7 @@ from contextlib import ExitStack, closing, contextmanager
 from datetime import datetime, timezone
 
 from src.ai_usage import AIUsage
+from src.citations import review_citations
 from src.storage import JSONStorage, StorageError
 
 
@@ -67,6 +68,25 @@ class ArticleReview:
     @staticmethod
     def digest(draft):
         return hashlib.sha256(draft.markdown.encode("utf-8")).hexdigest()
+
+    def citation_context(self, draft):
+        try:
+            research = self.storage.load_research(draft.research_id)
+        except StorageError:
+            return {
+                "evidence": [], "uncertainties": [],
+                "citations": {"valid": False, "needs_references": False,
+                              "issues": ["Verified research evidence is unavailable."], "used": []},
+            }
+        return {
+            "evidence": research.evidence,
+            "uncertainties": [item for item in research.analysis.findings if item.category == "uncertainties"],
+            "citations": review_citations(draft.markdown, research),
+        }
+
+    def require_verified_references(self, draft):
+        if not self.citation_context(draft)["citations"]["valid"]:
+            raise ReviewConflict("Save at least one verified inline citation and its References section before approval or publication.")
 
     def location(self, status, article_id):
         directory = self.storage.data_directory / "articles" / status
@@ -131,6 +151,7 @@ class ArticleReview:
             if decision.decision == "approve":
                 if row and row["status"] == "finished":
                     raise ReviewConflict("This revision is already approved.")
+                self.require_verified_references(draft)
                 if connection.execute("SELECT 1 FROM article_review WHERE approval_sha256=?", (digest,)).fetchone():
                     raise ReviewConflict("This Markdown is already approved for another article.")
                 path = self.location("finished", article_id)
@@ -150,6 +171,7 @@ class ArticleReview:
             if not row or row["status"] != "finished" or row["approval_sha256"] != confirmation.sha256:
                 raise ReviewConflict("Only the exact approved revision can be marked published.")
             source, data = self.approved_file(row, draft)
+            self.require_verified_references(draft)
             destination = self.location("published", article_id)
             self.create_file(destination, data)
             rollback.callback(destination.unlink)
@@ -198,6 +220,7 @@ class ArticleReview:
             review["verified"] = self.approval_valid(row, draft)
         return {
             "draft": draft, "article_id": article_id, "sha256": self.digest(draft), "review": review,
+            **self.citation_context(draft),
             "revisions": [item.model_dump(exclude={"markdown"}) for item in reversed(revisions)],
             "history": [dict(item) for item in history],
         }

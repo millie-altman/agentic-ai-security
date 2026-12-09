@@ -143,6 +143,7 @@ class SourceMetadata(BaseModel):
     source_version: str | None = None
 
     source_published_at: AwareDatetime | None = None
+    source_updated_at: AwareDatetime | None = None
 
     collected_at: AwareDatetime = Field(
         default_factory=lambda: datetime.now(timezone.utc)
@@ -230,13 +231,22 @@ class IntelligenceRecord(BaseModel):
 
     human_reviewed: bool = False
 
+class CollectionChanges(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    baseline: str | None
+    added: int = Field(ge=0)
+    updated: int = Field(ge=0)
+
+
 class CollectionMetadata(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     collected_at: datetime
     status: Literal["SUCCESS", "PARTIAL"]
-    sources: dict[str, Literal["collected", "unavailable", "skipped"]]
+    sources: dict[str, Literal["collected", "partial", "unavailable", "skipped"]]
     raw_snapshot: str | None
+    changes: CollectionChanges | None = None
 
 
 class CollectionSnapshot(BaseModel):

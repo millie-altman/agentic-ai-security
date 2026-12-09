@@ -1,7 +1,49 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { generateArticle } from "./editorial-actions";
+import { useRouter } from "next/navigation";
+import { analyzeSnapshot, generateArticle, refreshIntelligence } from "./editorial-actions";
+
+export function RefreshIntelligence({ label = "Refresh Intelligence" }) {
+  const router = useRouter();
+  const [result, setResult] = useState(null);
+  const [pending, start] = useTransition();
+
+  return <div>
+    <button type="button" className="button" disabled={pending} onClick={() => start(async () => {
+      const next = await refreshIntelligence();
+      setResult(next);
+      if (next.processed_snapshot) router.refresh();
+    })}>{pending ? "Collecting intelligence…" : label}</button>
+    {result?.error && <p role="alert">{result.error}</p>}
+    {result?.processed_snapshot && <p role="status">
+      {result.status === "PARTIAL" ? "Partial collection." : "Collection complete."}
+      {" "}{result.changes.added} new, {result.changes.updated} updated.
+      {" "}<a href={`/library?category=processed&id=${encodeURIComponent(result.processed_snapshot)}`}>View Snapshot</a>
+    </p>}
+  </div>;
+}
+
+export function AnalyzeSnapshot({ id }) {
+  const [result, setResult] = useState(null);
+  const [pending, start] = useTransition();
+
+  function submit(event) {
+    event.preventDefault();
+    const topic = new FormData(event.currentTarget).get("topic");
+    start(async () => setResult(await analyzeSnapshot(id, topic)));
+  }
+
+  return <form onSubmit={submit} className="research-form">
+    <label>Optional analysis topic<input name="topic" maxLength={500} /></label>
+    <button className="button" disabled={pending}>{pending ? "Analyzing…" : "AI Analyze Snapshot"}</button>
+    <p>Uses a sample of verified records and may consume API credits.</p>
+    {result?.error && <p role="alert">{result.error}</p>}
+    {result?.research_id && <p role="status">
+      <a href={`/library?category=research&id=${result.research_id}.json`}>View saved AI analysis</a>
+    </p>}
+  </form>;
+}
 
 export function LibraryRestore() {
   const [message, setMessage] = useState("");

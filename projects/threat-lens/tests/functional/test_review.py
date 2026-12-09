@@ -51,9 +51,11 @@ async def test_approval_edit_reapproval_and_publication_do_not_call_ai(research_
         "draft_id": old_id, "markdown": detail["draft"]["markdown"],
     })).status_code == 409
 
-    new_content = "# Revised brief\r\n\r\nA manual note.\r\n"
+    new_content = "# Revised brief\r\n\r\nReview the source [S1].\r\n\r\nA manual note.\r\n"
     changed = await workspace.client.post("/drafts/manual", json={"draft_id": old_id, "markdown": new_content})
     assert changed.status_code == 201
+    final_markdown = changed.json()["markdown"].encode()
+    assert b"## References\n" in final_markdown and b"[S1]: <https://" in final_markdown
     active_id = changed.json()["draft_id"]
     assert not finished.exists()
     assert (await workspace.client.get("/review/" + old_id)).json()["review"]["status"] == "superseded"
@@ -63,7 +65,7 @@ async def test_approval_edit_reapproval_and_publication_do_not_call_ai(research_
     assert [item["draft_id"] for item in current["revisions"]] == [old_id, active_id]
     assert (await workspace.client.post("/review/decision", json={**decision(current), "sha256": detail["sha256"]})).status_code == 409
     assert (await workspace.client.post("/review/decision", json=decision(current))).status_code == 200
-    assert finished.read_bytes() == new_content.encode()
+    assert finished.read_bytes() == final_markdown
 
     confirmation = {
         "draft_id": active_id, "sha256": current["sha256"], "confirmed": True,
@@ -73,7 +75,7 @@ async def test_approval_edit_reapproval_and_publication_do_not_call_ai(research_
     assert result.status_code == 200
     assert result.json()["review"]["published_url"] == confirmation["published_url"]
     assert result.json()["review"]["published_date"] == confirmation["published_date"]
-    assert published.read_bytes() == new_content.encode()
+    assert published.read_bytes() == final_markdown
     assert not finished.exists()
     assert (await workspace.client.post("/review/publish", json=confirmation)).status_code == 409
     assert (await workspace.client.get("/review")).json()["articles"][0]["status"] == "published"
@@ -184,11 +186,16 @@ async def test_concurrent_decisions_have_one_winner(research_workspace):
 
 
 async def test_legacy_revision_branches_cannot_bypass_active_review(research_workspace):
+    from src.citations import revise_markdown
+
     workspace = research_workspace
     detail = await create_draft(workspace)
     parent = workspace.storage.load_draft(UUID(detail["draft"]["draft_id"]))
-    left = parent.model_copy(update={"draft_id": uuid4(), "previous_id": parent.draft_id, "markdown": "# Left"})
-    right = parent.model_copy(update={"draft_id": uuid4(), "previous_id": parent.draft_id, "markdown": "# Right"})
+    research = workspace.storage.load_research(parent.research_id)
+    left, right = (parent.model_copy(update={
+        "draft_id": uuid4(), "previous_id": parent.draft_id,
+        "markdown": revise_markdown(heading, parent.markdown, research),
+    }) for heading in ("# Left\n\nGuidance [S1].", "# Right\n\nGuidance [S1]."))
     for draft in (left, right):
         workspace.storage.save_draft(draft)
     assert (await workspace.client.post("/review/decision", json=decision(detail))).status_code == 409

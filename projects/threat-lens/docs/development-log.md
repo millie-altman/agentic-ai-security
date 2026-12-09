@@ -447,3 +447,50 @@ Added an on-demand index over checksum-verified local files. New collection snap
 The dashboard offers collection and research search, integrity status, counts, previews, and original JSON downloads. Backup export preserves snapshot IDs, payload bytes, and checksums. Restore checks the manifest, paths, data schemas, source links against the source registry, and local conflicts before creating files. Re-importing an identical backup leaves existing files in place. Tests cover passive operations, explicit writing, corrupted entries, unsafe links and paths, and repeated restoration.
 
 Local verification passed all 468 tests with 98.75% combined application coverage and 98.67% CI evidence module coverage. Bandit reported zero findings across 3,294 lines. Five Python dependency audits and the npm audit reported zero known vulnerabilities. The CI evidence validator accepted all nine reports, and the Next.js production build passed. An isolated `npm.cmd run dev` session verified library search, previews and downloads for raw catalogs, processed snapshots and research, single-entry backup export, and a full 19-entry backup round-trip with zero duplicate writes. Verification used no live AI calls.
+
+### Explicit refresh and snapshot comparison
+
+Added dashboard refresh through the CLI collection pipeline. NVD requests recent modifications with bounded, rate-limited pagination. Approved RSS and Atom feeds use publication and update timestamps. The pipeline merges observations with the latest verified collection by source-scoped identity, gives newer upstream revisions precedence, retains records across feed rollover and source failures, and records the baseline, counts, and source statuses in each new snapshot.
+
+Library controls open verified snapshots, compare two snapshots by record and changed fields, and run explicit AI analysis using the selected historical snapshot. Browsing and comparison read local files. Refresh uses collectors only, and analysis uses the existing provider limits, evidence validation, and research storage.
+
+Local verification passed 480 tests with 98.67% application and CI evidence module coverage. Bandit reported zero findings across 3,433 lines. Five Python dependency audits and the npm audit reported zero known vulnerabilities, and the evidence validator accepted all nine reports. The Next.js production build passed. A headless browser used an isolated `npm.cmd run dev` session to verify navigation and reload, both refresh buttons, comparison, and explicit analysis of the older snapshot. The smoke test recorded two mocked collections and one mocked AI call, all after explicit clicks.
+
+### Citation transparency
+
+Research now preserves the original citation URL, collection endpoint, and source publication and retrieval timestamps when available. The Research and Library pages link assessment markers to source-reported excerpts. Human Review shows the same evidence and dates alongside AI uncertainties and highlights uncited paragraphs and CVEs missing from the cited evidence. The checks identify gaps for a reviewer while source interpretation remains a human decision.
+
+The writing and manual editing paths build a References section from saved, authorized research. Manual revisions retain earlier references without assigning an inline marker to newly written claims. AI revisions preserve existing inline markers. Invalid citation destinations and fabricated markers are rejected. Approval and publication require at least one verified inline citation and its References section. The existing SHA-256 approval binds both to the article text. Historical files remain intact. A legacy draft missing its References section can be saved as a new revision before approval or publication.
+
+Local verification passed 494 tests with 98.34% application coverage and 98.67% CI validator coverage. Bandit reported zero findings, and the CI validator accepted the security reports using the existing audits for unchanged dependency locks. The Next.js production build passed. An isolated `npm.cmd run dev` session verified clickable research and article citations, source dates and warnings in Human Review, rejection of an uncited draft, and exact Markdown after approval and local publication. Verification made no live AI calls.
+
+## Phase 8 workbench and documentation
+
+### Dashboard refinement
+
+Organized the sidebar into Intelligence, Snapshots & Research Library, Research, Reports, Human Review, Publishing, and Settings. The logo retains access to Overview. Added descriptions, responsive navigation and clearer catalog loading, empty, error and status states. Moved the existing AI switch and usage display to Settings.
+
+The catalog filters and sorts the verified snapshot before returning a page. Topics come from the source record's stored intelligence type. Publication dates are inclusive UTC ranges, EPSS accepts percentage bounds, and unavailable metadata stays distinct. A handoff supports up to eight records on the current page. Research and Reports validate the incoming IDs and snapshot before showing the selection. Starting research or drafting remains an explicit action.
+
+### Documentation update
+
+Updated installation and operation, architecture, trust boundaries, dependency governance, and the lab case study through Phase 8. The [README](../README.md) separates the original proposal and hosted baseline from the completed workbench and future roadmap.
+
+### Local verification
+
+| Check | Result |
+|---|---|
+| Python functional and security regression suite | 500 passed, including 380 application tests and 120 CI evidence tests |
+| Application statement and branch coverage | 98.36%, passing the 98% gate |
+| Separate CI evidence module run | 120 passed, 98.67% coverage, passing the 98% gate. These tests also appear in the full suite. |
+| Python compile and dependency consistency | Passed. Both the hash-locked runtime and local development environments passed `pip check`. |
+| Bandit | Zero findings across 3,631 lines. Used a workspace-local plugin cache on Windows. |
+| Python dependency audits | Zero known vulnerabilities reported. Bootstrap, runtime, and development locks covered 1, 29, and 62 packages. The installed runtime and development audits covered 30 and 62 packages. |
+| Frontend dependency audit | `npm.cmd audit --json` reported zero known vulnerabilities. |
+| Frontend build | `npm.cmd run build` passed. |
+| Loopback smoke checks | All seven pages and Overview returned HTTP 200 via an isolated `npm.cmd run dev` session. Checks covered pagination, empty results, an invalid EPSS range, both record handoffs, and a stale selection. AI usage was unchanged. |
+| CI evidence validation | The independent validator accepted all nine freshly generated reports in the separate local `ci-artifacts/phase8/` directory. Prior evidence was retained. |
+
+The first installed-runtime audit used an older environment whose inventory missed current locked packages. Rebuilt the runtime from the bootstrap and runtime hash locks, then reran the audit and independently checked the package inventory. The reported result is from that rebuilt environment.
+
+Verification used saved snapshots and automated fixtures or mocks. The Phase 8 run included no live AI requests, live collection, hosted CI run, or interactive browser and viewport evaluation. The earlier hosted and browser results remain recorded above.

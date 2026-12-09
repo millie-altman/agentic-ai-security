@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from src.schemas.intelligence import EPSSScore
 
@@ -82,9 +82,12 @@ class Evidence(BaseModel):
     source_id: str
     source_name: str
     url: str = Field(pattern=r"^https://[^<>\s\\]+$")
+    source_url: str | None = Field(default=None, pattern=r"^https://[^<>\s\\]+$")
     record_id: UUID
     title: str
     excerpt: str
+    published_at: AwareDatetime | None = None
+    retrieved_at: AwareDatetime | None = None
     cve: str | None = None
     vendor: str | None = None
     product: str | None = None

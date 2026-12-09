@@ -2,7 +2,7 @@
 
 **Technical lab / portfolio case study**  
 Cyber Grad Chronicles · Agentic AI Security Lab  
-**Status:** Phase 1 draft, November 28, 2026 | v0.1.0 release preparation
+**Status:** Phase 8 local workbench update | Original Phase 1 baseline dated November 28, 2026 | Release preparation
 
 ## Abstract
 
@@ -14,7 +14,7 @@ Threat intelligence research involves repetitive collection, inconsistent source
 
 The original proposal has three objectives: a personal research assistant, an accessible public educational resource and a professional demonstration of cybersecurity, automation and agentic AI engineering. Phase 1 focuses on trustworthy processing mechanics rather than AI-generated conclusions.
 
-## 2. Scope and methodology
+## 2. Phase 1 scope and methodology
 
 The lab uses Python 3.12.10, HTTPX, Pydantic, YAML configuration and local JSON storage. CISA KEV is the only enabled source. External data is treated as untrusted, even when the source has a high configured trust classification. The application validates source authorization, transport and response limits, data structure, normalization, deduplication and persistence integrity. AI analysis, autonomous tools and publication are explicitly outside the current release scope.
 
@@ -67,7 +67,7 @@ Expected and observed exit code: `1`. This demonstrates fail-closed behavior for
 
 The hosted baseline is dated November 28, 2026. Results are point-in-time observations, not a guarantee of security or future performance.
 
-## 6. Limitations and next research phase
+## 6. Historical limitations and early extensions
 
 Phase 1 does not implement cross-source verification, AI analysis, autonomous agents or production deployment. Network-level egress enforcement, authenticated evidence, transactional persistence and strict end-to-end deadlines remain open design considerations. The hosted CI baseline is Windows-specific; the regression baseline verifies test quantity, not individual test identities.
 
@@ -84,6 +84,29 @@ The writing workflow extends the same boundary to draft generation and requested
 ## 7. Draft completion notes
 
 Before publication, add sanitized screenshots or diagrams, final release commit/tag, reproducibility results, and references to the final release evidence. Expand the findings discussion and AI evaluation plan as subsequent phases are completed. Do not describe planned AI controls as implemented.
+
+## 8. Phase 8 case study update
+
+The workbench extends the original deterministic pipeline through a local collection, research, drafting and review workflow. **Update Intelligence** applies the same collection pipeline as the CLI. Bounded NVD and feed windows merge into the most recent verified baseline by source-specific identity. Earlier observations remain available when a source fails or ages out of a feed. The library reopens persistent snapshots and saved findings, compares changes, and shows the collection and citations behind research and articles.
+
+The interface uses deterministic metadata for catalog search, classification, sorting and filtering. The operator can pass selected records to Research or Reports. Opening either page waits for a deliberate AI request. The Responses client receives bounded excerpts, has zero tools and returns data checked by schemas and citation rules. SQLite records daily reservations and suppresses duplicate requests. The local settings switch and YAML setting both gate execution.
+
+```mermaid
+flowchart LR
+    S[Authorized inputs] --> V[Verified snapshot history]
+    V --> L[Local catalog and comparison]
+    V --> R[Explicit AI research]
+    R --> D[Saved evidence and cited drafts]
+    D --> H[Human checks excerpt, claim and revision]
+    H -->|Hash-bound approval| F[Finished Markdown]
+    F -->|Operator exports and confirms| P[Recorded publication]
+```
+
+The reviewer inspects source dates, cited excerpts and warnings before approving the exact Markdown. References come from stored evidence, and edits invalidate active approval. The local Publishing page exports Markdown and records an external publication reported by the operator.
+
+The regression suite checks deterministic controls with fixtures and mocks. The local frontend build and HTTP checks exercise the workbench and leave the AI usage ledger unchanged. See the [Phase 8 verification record](development-log.md#phase-8-workbench-and-documentation) for results. Prior hosted and live-collection results belong to the historical baselines above.
+
+The lab still requires a systematic evaluation of live model accuracy, injection resistance and reviewer effectiveness. Source authorization and citation membership establish traceability. A reviewer must still decide whether the evidence supports the claim. Complete backfill, authenticated provenance, deployment hardening and a final portfolio release remain future work.
 
 ## References
 

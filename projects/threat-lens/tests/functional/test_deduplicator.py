@@ -66,6 +66,17 @@ def test_single_record(deduplicator):
     assert result[0] == record
 
 
+def test_upstream_revision_precedes_later_fetch_and_sources_are_independent(deduplicator):
+    current = make_record(hour=12, description="Current source revision.")
+    current.source.source_updated_at = current.source.collected_at
+    stale = make_record(hour=13, description="Older source revision.")
+    stale.source.source_updated_at = current.source.collected_at.replace(hour=11)
+    independent = make_record(source_id="nvd", hour=14)
+    independent.record_id = current.record_id
+    assert deduplicator.deduplicate([stale, current, independent]) == [current, independent]
+    assert deduplicator.deduplicate([current, stale]) == [current]
+
+
 def test_identical_duplicates_removed(deduplicator):
 
     first = make_record()

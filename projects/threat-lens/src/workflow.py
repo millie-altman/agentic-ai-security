@@ -11,9 +11,10 @@ from src.collectors.http import CollectionError
 from src.collectors.nvd_collector import NVDCollector
 from src.collectors.rss_collector import RSSCollector
 from src.config_loader import ConfigurationError, load_sources
-from src.normalizers.deduplicator import IntelligenceDeduplicator
+from src.normalizers.changes import compare_records
+from src.normalizers.deduplicator import IntelligenceDeduplicator, is_newer
 from src.normalizers.normalizer import IntelligenceNormalizer
-from src.schemas.intelligence import CISACatalog, CollectionMetadata, IntelligenceRecord
+from src.schemas.intelligence import CISACatalog, CollectionChanges, CollectionMetadata, IntelligenceRecord
 from src.storage import JSONStorage
 
 logger = logging.getLogger("threatlens")
@@ -121,17 +122,14 @@ def verify_deduplicated_records(
 
     for record in original_records:
 
-        existing = expected.get(record.record_id)
+        key = (record.source.source_id, record.record_id)
+        existing = expected.get(key)
 
-        if (
-            existing is None
-            or record.source.collected_at
-            > existing.source.collected_at
-        ):
-            expected[record.record_id] = record
+        if existing is None or is_newer(record, existing):
+            expected[key] = record
 
     actual = {
-        record.record_id: record
+        (record.source.source_id, record.record_id): record
         for record in unique_records
     }
 
@@ -165,6 +163,7 @@ def extend_collection(
     catalog: CISACatalog | None,
     collected_at: datetime,
     failures: set[str],
+    partial: set[str],
 ) -> set[str]:
     sources = {
         source_id: source
@@ -172,7 +171,14 @@ def extend_collection(
         if isinstance(source, dict) and source.get("enabled") is True
     }
     if "nvd" in sources:
-        records.extend(collect_optional("nvd", lambda: NVDCollector().collect(collected_at), failures) or [])
+        def collect_nvd():
+            collector = NVDCollector()
+            found = collector.collect(collected_at)
+            if collector.truncated:
+                partial.add("nvd")
+            return found
+
+        records.extend(collect_optional("nvd", collect_nvd, failures) or [])
     for source_id, source in sources.items():
         if source.get("type") == "rss":
             records.extend(
@@ -194,11 +200,11 @@ def extend_collection(
     }
 
 
-def run_full_pipeline() -> dict:
-    return run_pipeline(include_additional=True)
+def run_full_pipeline(storage: JSONStorage | None = None) -> dict:
+    return run_pipeline(include_additional=True, storage=storage)
 
 
-def run_pipeline(*, include_additional: bool = False) -> dict:
+def run_pipeline(*, include_additional: bool = False, storage: JSONStorage | None = None) -> dict:
     """Execute the complete intelligence pipeline."""
 
     start_time = time.perf_counter()
@@ -207,13 +213,15 @@ def run_pipeline(*, include_additional: bool = False) -> dict:
 
     normalizer = IntelligenceNormalizer()
     deduplicator = IntelligenceDeduplicator()
-    storage = JSONStorage()
+    storage = storage or JSONStorage()
+    baseline, previous = storage.latest_intelligence(require_valid=False) if include_additional else (None, [])
 
     # Collect source intelligence.
 
     logger.info("Collecting CISA KEV intelligence.")
 
     failures: set[str] = set()
+    partial: set[str] = set()
     catalog = (
         collect_optional("cisa_kev", lambda: CISACollector().collect(), failures)
         if include_additional else CISACollector().collect()
@@ -232,11 +240,11 @@ def run_pipeline(*, include_additional: bool = False) -> dict:
     attempted = {"cisa_kev"}
     statuses = {}
     if include_additional:
-        attempted.update(extend_collection(records, catalog, collected_at, failures))
+        attempted.update(extend_collection(records, catalog, collected_at, failures, partial))
         if "first_epss" in attempted and not any(record.cve_id for record in records):
             attempted.remove("first_epss")
             statuses["first_epss"] = "skipped"
-    if catalog is None and not records:
+    if catalog is None and not records and not (attempted - failures):
         raise CollectionError("No source returned intelligence.")
 
     # Preserve a separate verification baseline.
@@ -262,6 +270,26 @@ def run_pipeline(*, include_additional: bool = False) -> dict:
     duplicates_removed = (
         len(original_records) - len(unique_records)
     )
+    # Preserve observations that aged out of recent feeds or whose sources failed.
+    if previous:
+        previous_scores = {row.cve_id: row.epss for row in previous if row.epss is not None}
+        for row in unique_records:
+            if row.epss is None:
+                row.epss = previous_scores.get(row.cve_id)
+        candidate_records = [*previous, *unique_records]
+        unique_records = deduplicator.deduplicate(candidate_records)
+        verify_deduplicated_records(candidate_records, unique_records)
+        if catalog is not None:
+            kev_ids = {row.cveID for row in catalog.vulnerabilities}
+            unique_records = [
+                row.model_copy(update={"kev_listed": row.cve_id in kev_ids}) if row.cve_id else row
+                for row in unique_records
+            ]
+    changes = compare_records(previous, unique_records)
+    change_counts = CollectionChanges(
+        baseline=baseline, added=sum(kind == "added" for _, kind, _ in changes),
+        updated=sum(kind == "updated" for _, kind, _ in changes),
+    )
 
     # Persist source and processed intelligence.
 
@@ -269,11 +297,13 @@ def run_pipeline(*, include_additional: bool = False) -> dict:
 
     raw_path = storage.save_cisa_catalog(catalog) if catalog is not None else None
 
-    status = "PARTIAL" if failures else "SUCCESS"
+    status = "PARTIAL" if failures or partial else "SUCCESS"
     statuses.update({source: "unavailable" if source in failures else "collected" for source in sorted(attempted)})
+    statuses.update(dict.fromkeys(partial, "partial"))
     processed_path = storage.save_intelligence(unique_records, CollectionMetadata(
         collected_at=collected_at, status=status, sources=statuses,
         raw_snapshot=raw_path.name if raw_path is not None else None,
+        changes=change_counts,
     ))
 
     # Reload and verify persisted intelligence.
@@ -296,11 +326,6 @@ def run_pipeline(*, include_additional: bool = False) -> dict:
             "Processed intelligence verification failed."
         )
 
-    verify_deduplicated_records(
-        original_records,
-        loaded_records,
-    )
-
     duration = time.perf_counter() - start_time
 
     logger.info(
@@ -321,4 +346,6 @@ def run_pipeline(*, include_additional: bool = False) -> dict:
         "integrity_verified": True,
         "duration_seconds": round(duration, 2),
         "status": status,
+        "sources": statuses,
+        "changes": change_counts.model_dump(),
     }

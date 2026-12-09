@@ -74,7 +74,8 @@ async def test_manual_edit_load_and_disable_never_call_model(research_workspace)
     assert response.status_code == 201
     changed = response.json()
     assert changed["origin"] == "manual_revision" and changed["previous_id"] == article["draft_id"]
-    assert changed["markdown"] == "# Manual change\n\nSecond paragraph."
+    assert changed["markdown"].startswith("# Manual change\n\nSecond paragraph.\n\n## References")
+    assert "[S1]: <https://" in changed["markdown"]
     assert (await workspace.client.get("/drafts/" + article["draft_id"])).json()["markdown"] == article["markdown"]
     assert (await workspace.client.get("/editorial")).status_code == 200
     assert (await workspace.client.post("/research", json={"topic": "CVE-2026-1234"})).status_code == 503
@@ -89,5 +90,5 @@ async def test_manual_edit_load_and_disable_never_call_model(research_workspace)
     assert revised.json()["feedback"] == "Reduce duplication."
     assert workspace.route.call_count == calls + 1
     sent = json.loads(json.loads(workspace.route.calls.last.request.content)["input"])
-    assert sent["previous_draft"] == changed["markdown"]
+    assert sent["previous_draft"] == "# Manual change\n\nSecond paragraph."
     assert sent["feedback"] == "Reduce duplication."

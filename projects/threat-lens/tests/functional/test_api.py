@@ -147,3 +147,60 @@ async def test_redirected_snapshot_paths_are_rejected(workspace, monkeypatch, re
     monkeypatch.setattr(type(snapshot), "is_symlink", check_symlink)
 
     assert (await client.get("/intelligence")).status_code == 503
+
+
+async def test_catalog_metadata_filters_and_sorts(workspace):
+    storage, client = workspace
+    source = {
+        "source_id": "cisa_kev", "source_name": "CISA KEV",
+        "source_url": "https://www.cisa.gov/", "collected_at": "2026-04-01T00:00:00Z",
+        "source_published_at": "2026-03-02T01:00:00+02:00",
+    }
+    listed = IntelligenceRecord(
+        intelligence_type="vulnerability", title="Zulu", description="Synthetic fixture.",
+        source=source, severity="high", cvss_score=8.1,
+        epss={"probability": 0.12, "percentile": 0.8, "scoring_date": "2026-03-02"},
+        known_exploited=True,
+    )
+    unlisted = IntelligenceRecord(
+        intelligence_type="news", title="Alpha", description="Synthetic fixture.",
+        source={**source, "source_published_at": "2026-02-01T00:00:00Z"},
+        severity="low", cvss_score=2.0, kev_listed=False,
+        epss={"probability": 0.25, "percentile": 0.8, "scoring_date": "2026-03-02"},
+    )
+    unknown = IntelligenceRecord(
+        intelligence_type="news", title="Beta", description="Synthetic fixture.",
+        source={**source, "source_published_at": None},
+    )
+    storage.save_intelligence([listed, unknown, unlisted])
+
+    async def titles(**params):
+        response = await client.get("/intelligence", params=params)
+        assert response.status_code == 200
+        return [item["title"] for item in response.json()["records"]]
+
+    assert await titles(topic="vulnerability", severity="high", kev="listed",
+                        published_from="2026-03-01", published_to="2026-03-01",
+                        epss_min=12, epss_max=12) == ["Zulu"]
+    assert await titles(kev="unlisted") == ["Alpha"]
+    assert await titles(kev="unknown") == ["Beta"]
+    assert await titles(epss_max=100) == ["Zulu", "Alpha"]
+    assert await titles(epss_min=20) == ["Alpha"]
+    assert await titles(published_to="2026-02-28") == ["Alpha"]
+    assert await titles(sort="title") == ["Alpha", "Beta", "Zulu"]
+    assert await titles(sort="oldest") == ["Alpha", "Zulu", "Beta"]
+    assert await titles(sort="cvss") == ["Zulu", "Alpha", "Beta"]
+    assert await titles(sort="epss") == ["Alpha", "Zulu", "Beta"]
+    assert await titles(record_id=[str(unknown.record_id), str(listed.record_id)]) == ["Zulu", "Beta"]
+
+
+@pytest.mark.parametrize("params", [
+    {"published_from": "2026-03-01", "published_to": "2026-02-01"},
+    {"epss_min": 60, "epss_max": 40},
+    {"epss_min": -1},
+    {"record_id": "not-a-uuid"},
+    {"record_id": ["00000000-0000-0000-0000-000000000001"] * 9},
+])
+async def test_catalog_filter_validation(workspace, params):
+    _, client = workspace
+    assert (await client.get("/intelligence", params=params)).status_code == 422

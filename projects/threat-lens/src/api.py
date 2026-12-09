@@ -5,30 +5,33 @@ from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
 from threading import Lock
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from src.agents.research import ResearchSelectionError, research
 from src.agents.writing import write_draft
 from src.ai_usage import AIRequestRejected, AIUsage
-from src.collectors.http import decode_json
+from src.citations import CitationError, revise_markdown
+from src.collectors.http import CollectionError, decode_json
 from src.config_loader import ConfigurationError
 from src.llm import AIUnavailable, InvalidAIResponse
+from src.normalizers.changes import compare_records
 from src.library import (
     Backup, BackupConflict, Category, MAX_BACKUP_BYTES, export_backup,
     list_entries, original_content, read_entry, restore_backup,
 )
 from src.review import ArticleReview, ReviewConflict
-from src.schemas.intelligence import IntelligenceRecord, RansomwareAssociation
+from src.schemas.intelligence import IntelligenceRecord, IntelligenceType, RansomwareAssociation, SeverityLevel
 from src.schemas.research import ResearchRequest, ResearchResult
 from src.schemas.writing import Draft, EditRequest, ManualEdit, PublicationConfirmation, ReviewDecision, WriteRequest
 from src.storage import JSONStorage, StorageError
+from src.workflow import PipelineError, run_full_pipeline
 
 MAX_RESEARCH_REQUEST_BYTES = 4096
 MAX_EDITORIAL_REQUEST_BYTES = 100_000
@@ -36,6 +39,14 @@ MAX_EDITORIAL_REQUEST_BYTES = 100_000
 
 class AIControl(BaseModel):
     enabled: bool = Field(strict=True)
+
+
+class RefreshRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class SnapshotAnalysisRequest(RefreshRequest):
+    topic: str = Field(default="", max_length=500)
 
 
 async def parse_action(request: Request, schema, limit=MAX_EDITORIAL_REQUEST_BYTES):
@@ -54,6 +65,14 @@ async def parse_action(request: Request, schema, limit=MAX_EDITORIAL_REQUEST_BYT
         raise HTTPException(422, "Check the request fields and try again.") from None
 
 
+def kev_status(record: IntelligenceRecord) -> str:
+    if record.kev_listed is False:
+        return "unlisted"
+    if record.kev_listed or (record.source.source_id == "cisa_kev" and record.known_exploited):
+        return "listed"
+    return "unknown"
+
+
 class IntelligencePage(BaseModel):
     snapshot: str | None = None
     collected_at: datetime | None = None
@@ -68,6 +87,7 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
     app = FastAPI(title="ThreatLens", docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
     research_lock = Lock()
+    collection_lock = Lock()
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -79,7 +99,19 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
         source: Annotated[str, Query(max_length=60, pattern=r"^[a-z0-9_-]*$")] = "",
         limit: Annotated[int, Query(ge=1, le=100)] = 25,
         offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+        topic: IntelligenceType | None = None,
+        severity: SeverityLevel | None = None,
+        published_from: date | None = None,
+        published_to: date | None = None,
+        epss_min: Annotated[float | None, Query(ge=0, le=100)] = None,
+        epss_max: Annotated[float | None, Query(ge=0, le=100)] = None,
+        kev: Literal["listed", "unlisted", "unknown"] | None = None,
+        sort: Literal["recent", "oldest", "title", "cvss", "epss"] = "recent",
+        record_id: Annotated[list[UUID] | None, Query(max_length=8)] = None,
     ) -> IntelligencePage:
+        if ((published_from and published_to and published_from > published_to)
+                or (epss_min is not None and epss_max is not None and epss_min > epss_max)):
+            raise HTTPException(422, "The range start must be at or below the end.")
         try:
             snapshot, records = JSONStorage(data_directory).latest_intelligence()
             if snapshot is None:
@@ -88,10 +120,28 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
             raise HTTPException(503, "No intelligence snapshot could be verified.") from None
 
         query = q.strip().casefold()
+        selected = frozenset(record_id or ())
+
+        def metadata_matches(record):
+            published = record.source.source_published_at
+            day = published.astimezone(timezone.utc).date() if published else None
+            probability = record.epss.probability if record.epss else None
+            return (
+                (not selected or record.record_id in selected)
+                and (topic is None or record.intelligence_type == topic)
+                and (severity is None or record.severity == severity)
+                and (published_from is None or (day is not None and day >= published_from))
+                and (published_to is None or (day is not None and day <= published_to))
+                and (epss_min is None or (probability is not None and probability >= epss_min / 100))
+                and (epss_max is None or (probability is not None and probability <= epss_max / 100))
+                and (kev is None or kev_status(record) == kev)
+            )
+
         matches = [
             record
             for record in records
             if (not source or record.source.source_id == source)
+            and metadata_matches(record)
             and any(query in value.casefold() for value in (
                 record.cve_id or "", record.title, record.vendor or "",
                 record.product or "", record.description,
@@ -102,6 +152,14 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
             return record.date_added or (published.date() if published else date.min)
 
         matches.sort(key=lambda record: (record_date(record), record.cve_id or ""), reverse=True)
+        if sort == "oldest":
+            matches.sort(key=lambda record: record_date(record) if record_date(record) != date.min else date.max)
+        elif sort == "title":
+            matches.sort(key=lambda record: record.title.casefold())
+        elif sort == "cvss":
+            matches.sort(key=lambda record: record.cvss_score if record.cvss_score is not None else -1, reverse=True)
+        elif sort == "epss":
+            matches.sort(key=lambda record: record.epss.probability if record.epss else -1, reverse=True)
         return IntelligencePage(
             snapshot=snapshot,
             collected_at=max((record.source.collected_at for record in records), default=None),
@@ -120,6 +178,8 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
             yield JSONStorage(data_directory)
         except ReviewConflict as exc:
             raise HTTPException(409, str(exc)) from None
+        except CitationError as exc:
+            raise HTTPException(422, str(exc)) from None
         except (ConfigurationError, OSError, RuntimeError, StorageError, sqlite3.Error):
             raise HTTPException(503, "Local intelligence or workflow storage is unavailable.") from None
 
@@ -141,8 +201,8 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
         finally:
             research_lock.release()
 
-    def saved_research(storage, request, snapshot, records, usage):
-        result = research(request, snapshot, records)
+    def saved_research(storage, request, snapshot, records, usage, *, overview=False):
+        result = research(request, snapshot, records, overview=overview)
         result.usage = usage.model_copy()
         storage.save_research(result)
         return result
@@ -154,14 +214,74 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
             with explicit_ai(storage, request_id, "research", key, 1) as usage:
                 return saved_research(storage, request, snapshot, records, usage)
 
+    def request_identifier(request):
+        try:
+            return UUID(request.headers["x-threatlens-request-id"]) if "x-threatlens-request-id" in request.headers else uuid4()
+        except ValueError:
+            raise HTTPException(422, "Invalid request identifier.") from None
+
     @app.post("/research", status_code=201)
     async def start_research(request: Request) -> ResearchResult:
         parameters = await parse_action(request, ResearchRequest, MAX_RESEARCH_REQUEST_BYTES)
+        return await run_in_threadpool(run_research, parameters, request_identifier(request))
+
+    def refresh_intelligence():
+        if not collection_lock.acquire(blocking=False):
+            raise HTTPException(409, "An intelligence collection is already running.")
         try:
-            request_id = UUID(request.headers["x-threatlens-request-id"]) if "x-threatlens-request-id" in request.headers else uuid4()
-        except ValueError:
-            raise HTTPException(422, "Invalid request identifier.") from None
-        return await run_in_threadpool(run_research, parameters, request_id)
+            with workspace() as storage:
+                return run_full_pipeline(storage)
+        except (CollectionError, PipelineError):
+            raise HTTPException(503, "Intelligence refresh failed. Previous snapshots are still available.") from None
+        finally:
+            collection_lock.release()
+
+    @app.post("/intelligence/refresh", status_code=201)
+    async def refresh(request: Request):
+        await parse_action(request, RefreshRequest, MAX_RESEARCH_REQUEST_BYTES)
+        return await run_in_threadpool(refresh_intelligence)
+
+    def verified_collection(storage, name):
+        try:
+            return read_entry(storage, "processed", name)
+        except StorageError:
+            raise HTTPException(404, "No verified collection snapshot was found.") from None
+
+    @app.get("/library/collections")
+    def collection_ids():
+        with workspace() as storage:
+            return storage.library_names("processed")
+
+    @app.get("/library/comparison")
+    def compare_snapshots(
+        before: Annotated[str, Query(max_length=100)], after: Annotated[str, Query(max_length=100)],
+        offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+    ):
+        with workspace() as storage:
+            old, new = verified_collection(storage, before), verified_collection(storage, after)
+            changes = compare_records(old.records, new.records)
+            return {
+                "counts": {kind: sum(change == kind for _, change, _ in changes)
+                           for kind in ("added", "updated", "absent")},
+                "records": [
+                    {"id": row.record_id, "cve": row.cve_id, "title": row.title,
+                     "source": row.source.source_id, "change": kind, "fields": fields}
+                    for row, kind, fields in changes[offset:offset + 50]
+                ],
+            }
+
+    def analyze_snapshot(name, parameters, request_id):
+        with workspace() as storage:
+            snapshot = verified_collection(storage, name)
+            topic = parameters.topic.strip() or "Snapshot overview"
+            criteria = ResearchRequest(topic=topic, snapshot=name)
+            with explicit_ai(storage, request_id, "snapshot-analysis", {"snapshot": name, "topic": topic}, 1) as usage:
+                return saved_research(storage, criteria, name, snapshot.records, usage, overview=True)
+
+    @app.post("/library/processed/{name}/analyze", status_code=201)
+    async def start_snapshot_analysis(name: str, request: Request) -> ResearchResult:
+        parameters = await parse_action(request, SnapshotAnalysisRequest, MAX_RESEARCH_REQUEST_BYTES)
+        return await run_in_threadpool(analyze_snapshot, name, parameters, request_identifier(request))
 
     @app.get("/editorial")
     def editorial():
@@ -324,11 +444,11 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
     def save_manual(parameters: ManualEdit):
         with workspace() as storage:
             previous = storage.load_draft(parameters.draft_id)
-            if previous.markdown == parameters.markdown:
-                raise ReviewConflict("The Markdown has no changes to save.")
+            research_result = storage.load_research(previous.research_id)
             draft = previous.model_copy(update={
                 "draft_id": uuid4(), "previous_id": previous.draft_id,
-                "created_at": datetime.now(timezone.utc), "markdown": parameters.markdown,
+                "created_at": datetime.now(timezone.utc),
+                "markdown": revise_markdown(parameters.markdown, previous.markdown, research_result),
                 "origin": "manual_revision", "feedback": "",
             })
             ArticleReview(storage).revise(previous, draft)

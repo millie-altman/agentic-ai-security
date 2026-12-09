@@ -1,5 +1,6 @@
 import { apiUrl } from "./intelligence-api";
-import { LibraryRestore, WriteFromResearch } from "./library-actions";
+import { ResearchAssessment } from "./citation-evidence";
+import { AnalyzeSnapshot, LibraryRestore, RefreshIntelligence, WriteFromResearch } from "./library-actions";
 
 async function read(path) {
   try {
@@ -15,6 +16,44 @@ function entryUrl(category, id) {
   return "/library?" + new URLSearchParams({ category, id });
 }
 
+function CollectionStatus({ statuses, changes }) {
+  const issues = Object.entries(statuses || {}).filter(([, status]) => ["unavailable", "partial"].includes(status));
+  return <>
+    {changes && <p>{changes.added} new, {changes.updated} updated.
+      {changes.baseline && <> Compared with <a href={entryUrl("processed", changes.baseline)}>previous snapshot</a>.</>}
+    </p>}
+    {issues.length > 0 && <p>Source issues: {issues.map(([source, status]) => `${source} (${status})`).join(", ")}</p>}
+  </>;
+}
+
+function Comparison({ ids, before, after, result, offset }) {
+  const snapshotLabel = id => id.replace(/^intelligence_(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2}).*$/, "$1-$2-$3 $4:$5:$6 UTC");
+  const compareUrl = next => "/library?" + new URLSearchParams({ before, after, diffOffset: next });
+  return <section className="panel research-panel">
+    <h2>Compare Snapshots</h2>
+    {ids.length >= 2 ? <form action="/library" method="get" className="search">
+      <div>
+        <label>Before<select name="before" defaultValue={before || ids[1]}>
+          {ids.map(id => <option key={id} value={id}>{snapshotLabel(id)}</option>)}
+        </select></label>
+        <label>After<select name="after" defaultValue={after || ids[0]}>
+          {ids.map(id => <option key={id} value={id}>{snapshotLabel(id)}</option>)}
+        </select></label>
+        <button className="button">Compare Snapshots</button>
+      </div>
+    </form> : <p>Collect two snapshots to compare changes.</p>}
+    {before && after && (!result ? <p role="alert">Both snapshots must pass integrity verification.</p> : <>
+      <p>{result.counts.added} new, {result.counts.updated} updated, {result.counts.absent} absent from the later snapshot.</p>
+      <ul>{result.records.map(row => <li key={`${row.source}-${row.id}`}>
+        {row.cve || row.title} · {row.source} · {row.change}{row.fields.length ? ` (${row.fields.join(", ")})` : ""}
+      </li>)}</ul>
+      {offset > 0 && <a href={compareUrl(Math.max(0, offset - 50))}>Previous changes</a>}
+      {offset + 50 < Object.values(result.counts).reduce((a, b) => a + b, 0) &&
+        <a href={compareUrl(offset + 50)}>Next changes</a>}
+    </>)}
+  </section>;
+}
+
 function Preview({ detail, category, id }) {
   if (!detail) return <p role="alert">A verified preview is unavailable.</p>;
   const { content, count, articles = [], research = [] } = detail;
@@ -23,6 +62,10 @@ function Preview({ detail, category, id }) {
   return <section className="panel research-panel">
     <h2>Snapshot preview</h2>
     <p>{category === "research" ? "AI assessment" : "Collected intelligence"} · {count} {category === "research" ? "findings" : "records"}</p>
+    {category === "processed" && <>
+      <p>Integrity verified{content.metadata?.collected_at && ` · Collected ${content.metadata.collected_at}`}</p>
+      <CollectionStatus statuses={content.metadata?.sources} changes={content.metadata?.changes} />
+    </>}
     <p><a download href={`/library-transfer/${category}/${encodeURIComponent(id)}/download`}>Download JSON</a></p>
     <p><a download href={`/library-transfer/${category}/${encodeURIComponent(id)}/backup`}>Export this snapshot for restore</a></p>
     {typeof raw === "string" && /^cisa_kev_[\w]+\.json$/.test(raw) &&
@@ -35,10 +78,11 @@ function Preview({ detail, category, id }) {
       {" · "}{item.status}{item.verified === false && " · Integrity check failed"}
     </p>)}
     {content.records && count > content.records.length && <p>Showing the first {content.records.length} records.</p>}
-    <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: "28rem", overflow: "auto" }}>
+    {category === "research" ? <ResearchAssessment result={content} /> : <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: "28rem", overflow: "auto" }}>
       {JSON.stringify(content, null, 2)}
-    </pre>
+    </pre>}
     {category === "research" && <WriteFromResearch key={id} id={content.research_id} />}
+    {category === "processed" && <AnalyzeSnapshot key={id} id={id} />}
   </section>;
 }
 
@@ -56,15 +100,21 @@ export default async function LibraryPage({ filters }) {
   const kind = ["processed", "research", "raw"].includes(filters.kind) ? filters.kind : "";
   if (kind) params.set("category", kind);
   if (day) params.set("day", day);
-  const [listing, detail] = await Promise.all([
+  const before = typeof filters.before === "string" ? filters.before.slice(0, 100) : "";
+  const after = typeof filters.after === "string" ? filters.after.slice(0, 100) : "";
+  const diffOffset = typeof filters.diffOffset === "string" && /^\d{1,6}$/.test(filters.diffOffset) ? Number(filters.diffOffset) : 0;
+  const [listing, detail, ids, comparison] = await Promise.all([
     read("/library?" + params),
     selected ? read(`/library/${category}/${encodeURIComponent(id)}`) : null,
+    read("/library/collections"),
+    before && after ? read("/library/comparison?" + new URLSearchParams({ before, after, offset: diffOffset })) : null,
   ]);
   const page = next => "/library?" + new URLSearchParams({ q, source, day, kind, offset: next });
 
   return <>
-    <header className="section-header"><h1>Snapshots and Research Library</h1>
+    <header className="section-header"><h1>Snapshots &amp; Research Library</h1>
       <p>Browse collected intelligence and saved AI assessments.</p>
+      <RefreshIntelligence />
     </header>
     <section className="panel research-panel">
       <form className="search" action="/library" method="get">
@@ -85,13 +135,14 @@ export default async function LibraryPage({ filters }) {
         <><p>{listing.total} matching snapshots</p>
           {listing.entries.map(row => <article className="research-panel" key={row.id}>
             <h3>{row.integrity === "verified"
-              ? <a href={entryUrl(row.category, row.id)}>{row.topic || kinds[row.category]}</a>
+              ? <a href={entryUrl(row.category, row.id)}>{row.category === "processed" ? "View Snapshot" : row.topic || kinds[row.category]}</a>
               : "Unavailable snapshot"}</h3>
             <p>{row.created_at || "Timestamp unavailable"} · {row.integrity === "verified"
               ? `Verified · ${row.count} ${row.category === "research" ? "findings" : "records"}`
               : "Integrity check failed"}</p>
             {row.integrity === "failed" && <p style={{ overflowWrap: "anywhere" }}><code>{row.id}</code></p>}
             {row.collection_status && <p>{row.collection_status === "PARTIAL" ? "Partial collection" : "Successful collection"}</p>}
+            {row.category === "processed" && <CollectionStatus statuses={row.source_status} changes={row.changes} />}
             {row.sources?.length > 0 && <p>{row.sources.join(", ")}</p>}
           </article>)}
           <nav className="pager" aria-label="Library pages">
@@ -101,6 +152,8 @@ export default async function LibraryPage({ filters }) {
         </>}
     </section>
     {selected && <Preview detail={detail} id={id} category={category} />}
+    <Comparison ids={ids || []} before={before} after={after || (category === "processed" && selected ? id : "")}
+      result={comparison} offset={diffOffset} />
     <section className="panel research-panel">
       <h2>Local backup</h2>
       <p><a download href="/library-transfer/backup">Export snapshots and research</a></p>

@@ -1,4 +1,4 @@
-"""Collect recent CVE publications from the NVD 2.0 API."""
+"""Collect recently modified CVEs from the NVD 2.0 API."""
 
 import os
 import re
@@ -13,6 +13,7 @@ from src.config_loader import ConfigurationError, PROJECT_ROOT, get_source, load
 from src.schemas.intelligence import IntelligenceRecord, IntelligenceType, SeverityLevel, SourceMetadata
 
 PAGE_SIZE = 250
+MAX_PAGES = 8
 
 
 class Description(BaseModel):
@@ -42,13 +43,14 @@ class Metrics(BaseModel):
 class CVE(BaseModel):
     id: str = Field(pattern=r"^CVE-[0-9]{4}-[0-9]{4,}$", max_length=32)
     published: datetime
+    lastModified: datetime | None = None
     descriptions: list[Description]
     metrics: Metrics = Field(default_factory=Metrics)
 
-    @field_validator("published")
+    @field_validator("published", "lastModified")
     @classmethod
-    def utc_publication_date(cls, value: datetime) -> datetime:
-        return value.replace(tzinfo=value.tzinfo or timezone.utc).astimezone(timezone.utc)
+    def utc_publication_date(cls, value: datetime | None) -> datetime | None:
+        return value.replace(tzinfo=value.tzinfo or timezone.utc).astimezone(timezone.utc) if value is not None else None
 
 
 class Vulnerability(BaseModel):
@@ -56,12 +58,14 @@ class Vulnerability(BaseModel):
 
 
 class NVDPage(BaseModel):
+    totalResults: int | None = Field(default=None, ge=0)
     vulnerabilities: list[Vulnerability] = Field(max_length=PAGE_SIZE)
 
 
 class NVDCollector(HTTPCollector):
     def __init__(self):
         super().__init__(get_source("nvd"), load_settings())
+        self.truncated = False
 
     def collect(self, now: datetime) -> list[IntelligenceRecord]:
         # The key may only be sent to NVD, even if the registry is reconfigured.
@@ -78,16 +82,25 @@ class NVDCollector(HTTPCollector):
         self.request_interval = 0.65 if key else 6.1
         headers = {"apiKey": key} if key else {}
         params = {
-            "pubStartDate": (now - timedelta(days=1)).isoformat(timespec="milliseconds"),
-            "pubEndDate": now.isoformat(timespec="milliseconds"),
+            "lastModStartDate": (now - timedelta(days=1)).isoformat(timespec="milliseconds"),
+            "lastModEndDate": now.isoformat(timespec="milliseconds"),
             "resultsPerPage": PAGE_SIZE,
         }
-        data = self.fetch(params, headers)
+        records = []
+        self.truncated = False
         try:
-            page = NVDPage.model_validate(decode_json(data))
-            return [self.normalize(row.cve, now) for row in page.vulnerabilities]
+            for index in range(MAX_PAGES):
+                start = index * PAGE_SIZE
+                page = NVDPage.model_validate(decode_json(self.fetch({**params, "startIndex": start}, headers)))
+                records.extend(self.normalize(row.cve, now) for row in page.vulnerabilities)
+                if page.totalResults is None or start + len(page.vulnerabilities) >= page.totalResults:
+                    return records
+                if len(page.vulnerabilities) != PAGE_SIZE:
+                    raise ValueError("Incomplete NVD page.")
         except (ValueError, RecursionError):
             raise ResponseValidationError("Invalid NVD CVE response.") from None
+        self.truncated = True
+        return records
 
     def normalize(self, cve: CVE, now: datetime) -> IntelligenceRecord:
         metrics = cve.metrics
@@ -118,6 +131,7 @@ class NVDCollector(HTTPCollector):
                 article_url=f"https://nvd.nist.gov/vuln/detail/{cve.id}",
                 trust_level=self.source["trust_level"],
                 source_published_at=cve.published,
+                source_updated_at=cve.lastModified,
                 collected_at=now,
             ),
             severity=severity,

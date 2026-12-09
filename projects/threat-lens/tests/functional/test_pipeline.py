@@ -193,6 +193,56 @@ def test_full_collection_saves_available_sources_with_enrichment(
             assert record.epss is None
 
 
+def test_refresh_retains_old_records_and_tracks_meaningful_changes(
+    isolated_storage, mocked_source, monkeypatch, sample_catalog,
+):
+    monkeypatch.setenv("NVD_API_KEY", "")
+    monkeypatch.setattr(workflow, "load_sources", lambda: {"nvd": get_source("nvd")})
+    nvd = mocked_source.get(get_source("nvd")["url"])
+    nvd.respond(json={"vulnerabilities": [{"cve": {
+        "id": "CVE-2020-8686", "published": "2020-10-01T00:00:00",
+        "lastModified": "2026-12-08T18:00:00", "descriptions": [],
+    }}]})
+    first = workflow.run_full_pipeline()
+    prior_path = isolated_storage.processed_directory / first["processed_snapshot"]
+    prior_bytes = prior_path.read_bytes()
+    assert first["changes"] == {"baseline": None, "added": 2, "updated": 0}
+
+    sample_catalog["catalogVersion"] = "2026.11.26"
+    sample_catalog["vulnerabilities"][0]["requiredAction"] = "Install the updated fix."
+    new = {**sample_catalog["vulnerabilities"][0], "cveID": "CVE-2026-12346"}
+    sample_catalog["vulnerabilities"].append(new)
+    sample_catalog["count"] = 2
+    mocked_source.get(get_source("cisa_kev")["url"]).respond(json=sample_catalog)
+    nvd.respond(403)
+    second = workflow.run_full_pipeline()
+    assert second["status"] == "PARTIAL" and second["sources"]["nvd"] == "unavailable"
+    assert second["changes"] == {"baseline": first["processed_snapshot"], "added": 1, "updated": 1}
+    assert second["unique_records"] == 3 and prior_path.read_bytes() == prior_bytes
+    current = isolated_storage.load_intelligence(isolated_storage.processed_directory / second["processed_snapshot"])
+    assert "CVE-2020-8686" in {row.cve_id for row in current}
+
+    sample_catalog["catalogVersion"] = "2026.11.27"
+    mocked_source.get(get_source("cisa_kev")["url"]).respond(json=sample_catalog)
+    third = workflow.run_full_pipeline()
+    assert third["changes"] == {"baseline": second["processed_snapshot"], "added": 0, "updated": 0}
+
+
+def test_bounded_nvd_refresh_reports_partial_and_keeps_valid_records(
+    isolated_storage, mocked_source, monkeypatch,
+):
+    monkeypatch.setenv("NVD_API_KEY", "")
+    monkeypatch.setattr(workflow, "load_sources", lambda: {"nvd": get_source("nvd")})
+    monkeypatch.setattr("src.collectors.nvd_collector.PAGE_SIZE", 1)
+    monkeypatch.setattr("src.collectors.nvd_collector.MAX_PAGES", 1)
+    mocked_source.get(get_source("nvd")["url"]).respond(json={"totalResults": 2, "vulnerabilities": [{"cve": {
+        "id": "CVE-2020-8686", "published": "2020-10-01T00:00:00", "descriptions": [],
+    }}]})
+    result = workflow.run_full_pipeline()
+    assert result["status"] == "PARTIAL" and result["sources"]["nvd"] == "partial"
+    assert result["unique_records"] == 2
+
+
 def test_full_collection_with_no_available_sources_preserves_snapshot(
     isolated_storage, mocked_source, monkeypatch,
 ):

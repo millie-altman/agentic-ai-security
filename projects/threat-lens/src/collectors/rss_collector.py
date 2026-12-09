@@ -43,18 +43,20 @@ class RSSCollector(HTTPCollector):
             entry = self.normalize(item, now)
             if entry is not None:
                 recent.append(entry)
-        recent.sort(key=lambda record: record.source.source_published_at, reverse=True)
+        recent.sort(key=lambda record: record.source.source_updated_at or record.source.source_published_at, reverse=True)
         return recent[:40]
 
     def normalize(self, item: dict, now: datetime) -> IntelligenceRecord | None:
-        timestamp = item.get("published_parsed") or item.get("updated_parsed")
+        modified = item["updated_parsed"] if "updated_parsed" in item else None
+        timestamp = item.get("published_parsed") or modified
         title = item.get("title", "").strip()
         link = item.get("link")
         if not timestamp or not title or not link:
             return None
         try:
             published = datetime(*timestamp[:6], tzinfo=timezone.utc)
-            if not now - timedelta(days=14) <= published <= now:
+            updated = datetime(*modified[:6], tzinfo=timezone.utc) if modified else None
+            if not now - timedelta(days=14) <= max(published, updated or published) <= now:
                 return None
             link = urljoin(self.url, link)
             validate_source_url(link, self.source["allowed_hosts"])
@@ -72,6 +74,7 @@ class RSSCollector(HTTPCollector):
                     source_url=self.url,
                     article_url=link,
                     source_published_at=published,
+                    source_updated_at=updated,
                     trust_level=self.source["trust_level"],
                     collected_at=now,
                 ),

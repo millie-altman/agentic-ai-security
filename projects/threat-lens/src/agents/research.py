@@ -44,7 +44,7 @@ def source_url(record: IntelligenceRecord, sources: dict) -> str:
     return url
 
 
-def select_records(request: ResearchRequest, records: list[IntelligenceRecord], sources: dict):
+def select_records(request: ResearchRequest, records: list[IntelligenceRecord], sources: dict, overview=False):
     selected_ids = set(request.record_ids)
     authorized = []
     for record in records:
@@ -69,15 +69,16 @@ def select_records(request: ResearchRequest, records: list[IntelligenceRecord], 
         text = f"{record.title} {record.vendor or ''} {record.product or ''} {record.description}"
         exact_cve = record.cve_id in cves or bool(cves.intersection(item.upper() for item in CVE_PATTERN.findall(text)))
         matches = len(words.intersection(re.findall(r"[a-z0-9]{4,}", text.casefold())))
-        if exact_cve or matches:
-            ranked.append((exact_cve, matches, record.source.collected_at, record, url))
-    ranked.sort(key=lambda item: item[:3], reverse=True)
-    return (selected + [(record, url) for _, _, _, record, url in ranked])[:MAX_RECORDS]
+        if exact_cve or matches or overview:
+            key = (exact_cve, matches, record.source.collected_at)
+            ranked.append((key, record, url))
+    ranked.sort(key=lambda item: item[0], reverse=True)
+    return (selected + [(record, url) for _, record, url in ranked])[:MAX_RECORDS]
 
 
-def build_evidence(request: ResearchRequest, records: list[IntelligenceRecord]) -> list[Evidence]:
+def build_evidence(request: ResearchRequest, records: list[IntelligenceRecord], overview=False) -> list[Evidence]:
     sources = load_sources()
-    chosen = select_records(request, records, sources)
+    chosen = select_records(request, records, sources, overview)
     evidence = []
     epss_ids = set()
     for record, url in chosen:
@@ -87,14 +88,18 @@ def build_evidence(request: ResearchRequest, records: list[IntelligenceRecord]) 
             source_name=bounded_text(record.source.source_name, 120),
             record_id=record.record_id,
             url=url,
+            source_url=str(record.source.source_url),
             title=bounded_text(record.title, 160),
             excerpt=bounded_text(record.description, 420),
+            published_at=record.source.source_published_at,
+            retrieved_at=record.source.collected_at,
             cve=record.cve_id,
             vendor=bounded_text(record.vendor, 80) if record.vendor else None,
             product=bounded_text(record.product, 80) if record.product else None,
             severity=record.severity.value if record.severity != SeverityLevel.UNKNOWN else None,
             cvss_score=record.cvss_score,
-            kev_listed=True if record.source.source_id == "cisa_kev" and record.known_exploited else record.kev_listed,
+            kev_listed=(True if record.kev_listed is None and record.source.source_id == "cisa_kev"
+                        and record.known_exploited else record.kev_listed),
             indicators=[bounded_text(item, 80) for item in record.indicators[:3]],
         ))
         if record.epss and record.cve_id and record.cve_id not in epss_ids:
@@ -112,6 +117,7 @@ def build_evidence(request: ResearchRequest, records: list[IntelligenceRecord]) 
                 source_name="FIRST EPSS",
                 record_id=record.record_id,
                 url=str(httpx.URL(config["url"]).copy_merge_params({"cve": record.cve_id})),
+                source_url=config["url"],
                 title=f"FIRST EPSS score for {record.cve_id}",
                 excerpt="",
                 cve=record.cve_id,
@@ -120,13 +126,13 @@ def build_evidence(request: ResearchRequest, records: list[IntelligenceRecord]) 
     return evidence
 
 
-def research(request: ResearchRequest, snapshot: str | None, records: list[IntelligenceRecord]) -> ResearchResult:
+def research(request: ResearchRequest, snapshot: str | None, records: list[IntelligenceRecord], *, overview=False) -> ResearchResult:
     settings = load_settings().get("ai")
     if not isinstance(settings, dict) or settings.get("enabled") is not True:
         raise AIUnavailable("Research is disabled in the ThreatLens server settings.")
     if request.record_ids and request.snapshot != snapshot:
         raise ResearchSelectionError("The intelligence snapshot changed. Refresh and select records again.")
-    evidence = build_evidence(request, records)
+    evidence = build_evidence(request, records, overview)
     client = get_ai_client()
     analysis = client.structured_response(
         INSTRUCTIONS,
@@ -134,7 +140,7 @@ def research(request: ResearchRequest, snapshot: str | None, records: list[Intel
             "topic": request.topic,
             "requested_cves": request.cves,
             "evidence": [
-                item.model_dump(mode="json", exclude={"url", "record_id"}, exclude_none=True)
+                item.model_dump(mode="json", exclude={"url", "source_url", "record_id", "published_at", "retrieved_at"}, exclude_none=True)
                 for item in evidence
             ],
         },

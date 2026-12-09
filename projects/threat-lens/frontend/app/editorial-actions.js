@@ -32,3 +32,7 @@ export async function reviewArticles() { return request("/review"); }
 export async function openReview(id) { return request("/review/" + encodeURIComponent(id)); }
 export async function decideReview(parameters) { return request("/review/decision", parameters); }
 export async function markPublished(parameters) { return request("/review/publish", parameters); }
+export async function refreshIntelligence() { return request("/intelligence/refresh", {}); }
+export async function analyzeSnapshot(id, topic) {
+  return request(`/library/processed/${encodeURIComponent(id)}/analyze`, { topic });
+}

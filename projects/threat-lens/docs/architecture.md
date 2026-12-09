@@ -15,7 +15,7 @@
 
 ## 2. System Overview
 
-ThreatLens is a security-focused cyber threat intelligence platform designed to automate intelligence collection, validation, processing, analysis and reporting. The foundational MVP establishes a deterministic pipeline before introducing large language models, autonomous agents, external tools or automated publishing. The application and its independent CI evidence validator provide measurable baselines for future AI functionality.
+ThreatLens is a security-focused cyber threat intelligence platform with a deterministic collection and validation pipeline, persistent local intelligence history, and operator-initiated research and reporting. The model has no tools. The operator reviews exact Markdown and records publication after performing it externally.
 
 ## 3. Architecture Principles
 
@@ -24,7 +24,7 @@ ThreatLens is a security-focused cyber threat intelligence platform designed to 
 - Data integrity, provenance preservation and deterministic processing.
 - Fail-closed behavior for detected validation failures.
 - Separation of application, CI orchestration and evidence validation responsibilities.
-- Test-driven security engineering and future human oversight of AI intelligence.
+- Test-driven security engineering and human oversight of AI-assisted reports.
 
 ## 4. Current System Architecture
 
@@ -71,27 +71,40 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    C[Operator runs main.py] --> P[Existing collection and verification pipeline]
-    P --> D[Processed JSON and SHA-256 sidecars]
-    B[Browser] --> W[Next.js on 127.0.0.1:3000]
-    W --> A[FastAPI on 127.0.0.1:8000]
-    A --> D
+    subgraph Local[Trusted workstation]
+        O[Operator] --> B[Next.js workbench]
+        B -->|Server-side loopback requests| A[FastAPI]
+        O -->|CLI| C[Collection workflow]
+        A -->|Explicit refresh| C
+        C -->|Merge and verify| S[Raw and processed snapshots]
+        S -->|Verified baseline| C
+        A -->|Read and compare verified files| S
+        A -->|Read and save validated results| R[Research and draft revisions]
+        A -->|Reserve AI budget and record review decisions| Q[SQLite workflow state]
+        A -->|Approval and publication checks| P[Finished and published Markdown]
+    end
+    C <-->|Authorized HTTPS| X[Source network]
+    A -->|Explicit bounded model action| M[OpenAI Responses]
+    M -->|Untrusted response| A
+    P -->|Operator export| O
 ```
 
-Next.js fetches intelligence server-side from loopback with caching disabled and a five-second timeout. The browser renders persisted fields as text and exposes HTTPS source links. FastAPI accepts loopback hostnames and exposes no cross-origin permissions.
+`npm.cmd run dev` launches Next.js and FastAPI on loopback. Next.js retrieves intelligence server-side with caching disabled and a five-second timeout. Both listeners check the Host header. FastAPI exposes no cross-origin permissions. The catalog applies metadata and keyword filters before pagination. Topics use the stored intelligence type. Publication date bounds are inclusive UTC dates. The default order uses KEV addition date where present and publication date otherwise.
 
-| Endpoint | Behavior |
+| Route or operation | Behavior |
 |---|---|
-| `/health` | Process liveness |
-| `/intelligence` | Latest verified snapshot, totals, available sources and a page of records. Optional `q` matches CVE, title, vendor, product or description, and `source` filters by source ID. Results use the record's KEV addition date or publication date, newest first. |
-| `POST /research` | Validates the topic and selected record IDs, runs defensive research, and saves a successful result. The Next.js server action supplies a custom request header and JSON body. |
-| `GET /editorial`, `GET /drafts/{id}` | Local reads for saved research, draft revisions, and AI usage. |
-| `POST /writing`, `POST /writing/edit` | Explicit draft generation and AI revision, subject to the persisted switch, request receipts and budgets. |
-| `POST /drafts/manual`, `POST /editorial/ai` | Save a manual revision or update the AI preference locally. |
+| `GET /health`, `GET /intelligence` | Liveness and a verified catalog page, including source options and match counts. |
+| Library reads and downloads | Browse raw, processed and research artifacts, compare snapshots and export original JSON or backups. |
+| Collection refresh and backup restore | Explicit local writes using configured collectors or a validated backup manifest. |
+| `POST /research` and historical snapshot analysis | Explicit AI assessment. Catalog handoffs bind selected IDs to the current snapshot. Historical analysis uses its own selected verified snapshot. |
+| `GET /editorial`, `GET /drafts/{id}` | Saved research, draft revisions and AI usage. |
+| `POST /writing`, `POST /writing/edit` | Explicit drafting and revision, subject to the AI switch and budgets. |
+| `POST /drafts/manual`, `POST /editorial/ai` | Save a local draft revision or update the local AI preference. |
+| Review and publication actions | Check revision, citations and exact bytes before state transitions. |
 
-The API selects a pipeline-generated filename in the configured local processed directory. It uses the existing bounded, checksum-verified and schema-validated storage reader. No snapshot yields an empty result. A missing checksum or failed verification on the newest snapshot yields a sanitized HTTP 503. A read can briefly fail while collection writes the independently atomic JSON and checksum files. Reload after the CLI finishes. The dashboard checks the processed snapshot, while the CLI independently verifies the entire pipeline including the raw catalog.
+The catalog selects the newest verified processed snapshot and falls back to an earlier verified file when necessary. An absent catalog produces an empty result. When all candidates fail verification the API returns a sanitized error. The library indexes existing files on demand and reads both historical list-format snapshots and collections with source statuses and change metadata.
 
-Overview, Intelligence, Research, Reports, Human Review, and local publication recording are available.
+See the [dashboard page guide](../README.md#local-dashboard) for the seven navigation destinations and operator actions.
 
 ### Research
 
@@ -105,11 +118,11 @@ The API stores successful results and their checksums under `data/research/`. Th
 
 Explicit POST actions start research, generate a draft from saved research, combine research with writing, or request AI revisions. The combined workflow matches saved research by verified snapshot, topic, identifiers and selections. If it needs new research, it saves the result before writing. The writer loads checksum-verified findings, keeps uncertainty explicit, and resolves its citation IDs through the saved evidence. The application generates source links and rejects model-provided links, unsafe Markdown, and unsupported CVEs.
 
-The shared client runs without tools and uses the same input and output bounds for research and writing. A local SQLite ledger persists the dashboard AI switch and request receipts, rejects duplicates, and enforces UTC-day request and provider-slot limits. The YAML setting remains a server-level gate. GET actions and manual changes never call the provider. Manual editing saves a new immutable Markdown revision and checked metadata to the draft directory.
+The shared client runs without tools and uses the same input and output bounds for research and writing. A local SQLite ledger persists the dashboard AI switch and request receipts. It rejects reused request IDs and equivalent operation payloads submitted within 60 seconds. Each UTC day allows 20 requests and 30 reserved call slots. One operation can reserve two slots when it needs both fresh research and writing. Token totals reflect provider-reported usage. The YAML setting remains a server-level gate. GET actions and manual changes never call the provider. Manual editing saves a new immutable Markdown revision and checked metadata to the draft directory.
 
 ### Human review and local publication
 
-The loopback review endpoints read draft history and accept explicit approval, rejection, and publication confirmation. Approval includes the selected revision ID and hash shown in the preview. The server verifies both against stored Markdown, writes a finished file exclusively, and records the decision and hash in SQLite. The digest of an active approval is unique across finished and published articles. An edit creates a new revision, removes the previous finished copy, and clears its active approval. The history keeps the original decision and hash.
+The review UI shows clickable source references, available publication and retrieval dates, and warnings for uncited paragraphs and unsupported CVEs. The server checks citation identifiers and destinations against saved authorized evidence. Approval and publication require a verified inline citation and checked References section. The loopback review endpoints read draft history and accept explicit approval, rejection, and publication confirmation. Approval includes the selected revision ID and hash shown in the preview. The server verifies both against stored Markdown, writes a finished file exclusively, and records the decision and hash in SQLite. The digest of an active approval is unique across finished and published articles. An edit creates a new revision, removes the previous finished copy, and clears its active approval. The history keeps the original decision and hash.
 
 Publication confirms a prior external action. The server rechecks the active revision, the approved hash, and the finished file before writing exclusively to the published path and removing the finished copy. An optional HTTPS URL and date are stored as metadata. SQLite serializes competing decisions. Failed transitions attempt filesystem rollback, and reads and publication checks surface file and ledger inconsistencies. SQLite and the filesystem do not share a crash-atomic transaction.
 
@@ -135,7 +148,7 @@ Publication confirms a prior external action. The server rechecks the active rev
 
 ## 6. Intelligence Collection
 
-The collector retrieves the CISA Known Exploited Vulnerabilities catalog, recent NVD publications, and authorized advisory and news feeds. FIRST EPSS enriches the collected CVEs.
+The collector retrieves the CISA Known Exploited Vulnerabilities catalog, recently modified NVD CVEs, and authorized advisory and news feeds. FIRST EPSS enriches the collected CVEs.
 
 | Source | Status | Configured trust classification |
 |---|---|---|
@@ -153,10 +166,10 @@ Trust classifications represent configured reputation, not the accuracy, authent
 - Disabled redirects and environment-derived HTTP proxy configuration; TLS certificate verification.
 - Bounded retries and delays, response size limits, content type and encoding restrictions, Content-Length validation.
 - Duplicate JSON key and invalid JSON constant rejection, schema validation, duplicate CVE detection and catalog count verification.
-- NVD requests are spaced by 6.1 seconds without a key and 0.65 seconds with a key, including retries in the same collector instance. One request retrieves up to 250 publications from the past day. CVSS prefers v4.0, v3.1, v3.0, then v2, with primary metrics preferred within a version when present.
+- NVD requests are spaced by 6.1 seconds without a key and 0.65 seconds with a key, including retries in the same collector instance. One page contains up to 250 CVEs modified in the trailing 24 hours. The collector reads up to eight pages and marks a truncated collection as partial. CVSS prefers v4.0, v3.1, v3.0, then v2, with primary metrics preferred within a version when present.
 - EPSS receives only normalized CVE IDs. Each run is capped at 50 batches of up to 50 CVEs. Only scores for requested IDs are accepted. Probability, percentile and scoring date are stored together.
 - RSS and Atom responses are limited to 2 MiB and parsed with DTDs, entities and external references prohibited. Each enabled feed contributes up to 40 dated items from the last 14 days. Entry links must remain on an allowlisted host.
-- A collector that times out or receives invalid or unavailable data can fail independently. Healthy sources proceed. A fetched KEV catalog determines membership by exact CVE ID; when KEV collection fails, KEV membership is unavailable. EPSS failure leaves the CVE records intact with missing scores.
+- A collector that times out or receives invalid or unavailable data can fail independently. Healthy sources proceed. A fetched KEV catalog determines membership by exact CVE ID; when KEV collection fails, fresh observations may have unknown membership and retained observations can carry earlier values. EPSS failure leaves CVE records intact and the merge can reuse a previous score.
 
 | Resource setting | Value |
 |---|---|
@@ -180,11 +193,17 @@ Deterministic UUID5 identities are source-specific. Unknown severity remains exp
 
 ### Deduplication
 
-The most recently collected record is retained for each standardized identity. Records from different sources remain distinguishable. On identical collection timestamps, the first encountered record is retained.
+The pipeline retains one record per source ID and UUID. The incremental merge uses the precedence rules below.
 
 ### Integrity verification
 
 The orchestrator checks normalized records against source fields, deterministic identities and provenance. A deep-copied baseline supports independent verification of deduplication identities and content. Detected inconsistencies prevent successful execution.
+
+### Incremental collection and snapshot comparison
+
+The full workflow uses the latest verified collection as its baseline. CISA KEV supplies the catalog. NVD requests records modified in the preceding 24 hours with up to eight pages of 250. RSS and Atom use bounded recent publication and update dates. Exact CVE matching enriches records with FIRST EPSS and KEV metadata. Deduplication keys on source ID and record UUID, preserving separate observations about the same CVE from different sources. When both observations have different upstream update timestamps, the newer timestamp wins. Otherwise, the later collection timestamp wins, with the first observation retained on a tie.
+
+The merge retains earlier observations when a feed rolls over or a source fails. It can carry forward the last observed EPSS score, whose scoring date remains visible. Source statuses and partial collection flags qualify freshness. The comparison reports additions, updates, and records absent from the comparison target. Its content comparison ignores fetch-only metadata. This bounded merge provides history without a durable upstream cursor or guaranteed backfill.
 
 ## 8. Intelligence Storage
 
@@ -203,6 +222,8 @@ data/
 Controls include unique filenames, atomic individual writes, SHA-256 generation and verification, path traversal restrictions, bounded snapshot reads, JSON and schema validation on reload, overwrite prevention and round-trip content verification.
 
 Source snapshots are serialized validated data, not necessarily byte-for-byte HTTP responses. Checksums detect changes relative to the stored checksum; they are not digital signatures or independent source authentication. Individual atomic writes do not make an entire run transactional. Failed-run snapshots may remain on disk.
+
+Research artifacts retain the snapshot name, evidence and usage. Drafts link to research by ID. The library follows these links to article state. Backup restore validates file identifiers, paths, digests, schemas, authorized source references and conflicts. Identical existing files are reused.
 
 ## 9. Trust Boundaries
 
@@ -285,6 +306,10 @@ The local dashboard uses Next.js and React with a FastAPI backend served by Uvic
 | Controlled incomplete-evidence test | Rejected, exit code 1 |
 
 These are point-in-time observations recorded in the development log, not guarantees of security or future performance.
+
+### Phase 8 local verification
+
+The local run passed 500 tests with 98.36% application coverage and 98.67% CI evidence module coverage. The production build and loopback HTTP checks passed. The [development log](development-log.md#local-verification) records the full evidence bundle and test boundaries.
 
 ## 13. Future Agentic Architecture
 

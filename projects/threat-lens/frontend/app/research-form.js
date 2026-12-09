@@ -3,71 +3,11 @@
 import { useActionState, useState, useTransition } from "react";
 import { searchResearchRecords, startResearch } from "./research-actions";
 
-const categories = {
-  cve: "CVEs",
-  affected_systems: "Affected systems",
-  severity: "Severity",
-  indicators: "Indicators",
-  impact: "Impact",
-  defensive_recommendations: "Defensive recommendations",
-  uncertainties: "Uncertainties",
-};
-const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 4 });
-
-function Statement({ statement, researchId }) {
-  return <p>{statement.text}{" "}
-    {statement.citations.map(id => (
-      <a className="citation" href={`#${researchId}-${id}`} key={id}>[{id}]</a>
-    ))}
-  </p>;
-}
-
-function ResearchResults({ result }) {
-  const id = result.research_id;
-  return (
-    <section className="panel research-panel" aria-label="Research results">
-      <h2>Research results</h2>
-      <p className="research-meta">Saved locally · {id}</p>
-      <h3>AI assessment</h3>
-      <Statement statement={result.analysis.summary} researchId={id} />
-      {Object.entries(categories).map(([category, label]) => {
-        const findings = result.analysis.findings.filter(item => item.category === category);
-        return (
-          <div key={category}>
-            <h4>{label}</h4>
-            {findings.length ? findings.map((finding, index) => (
-              <Statement key={index} statement={finding} researchId={id} />
-            )) : <p className="research-meta">Unavailable in this assessment.</p>}
-          </div>
-        );
-      })}
-      <h3>Source-reported facts</h3>
-      <p className="research-meta">These excerpts and fields come from the collected snapshot.</p>
-      {!result.evidence.length && <p>No matching local evidence was available.</p>}
-      <ul className="research-evidence">
-        {result.evidence.map(item => (
-          <li id={`${id}-${item.citation}`} key={item.citation}>
-            <strong>[{item.citation}] {item.title}</strong>{" "}
-            <a href={item.url} target="_blank" rel="noopener noreferrer">{item.source_name} ↗</a>
-            {item.excerpt && <p>{item.excerpt}</p>}
-            <p className="research-meta">
-              {[item.cve, item.vendor, item.product, item.cvss_score == null ? null : `CVSS ${item.cvss_score}`,
-                item.severity, item.kev_listed == null ? null : item.kev_listed ? "Listed in KEV" : "Unlisted in KEV"]
-                .filter(Boolean).join(" · ")}
-            </p>
-            {item.epss && <p>EPSS {percent.format(item.epss.probability)} · Percentile{" "}
-              {percent.format(item.epss.percentile)} · {item.epss.scoring_date}</p>}
-            {!!item.indicators.length && <p>Source indicators {item.indicators.join(" · ")}</p>}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
+import { ResearchAssessment } from "./citation-evidence";
 
 export default function ResearchForm({ initialPage }) {
   const [page, setPage] = useState(initialPage);
-  const [selected, setSelected] = useState([]);
+  const [selected, setSelected] = useState(initialPage.selected);
   const [topic, setTopic] = useState("");
   const [cves, setCves] = useState("");
   const [searching, searchTransition] = useTransition();
@@ -93,7 +33,7 @@ export default function ResearchForm({ initialPage }) {
     <>
       <header className="section-header">
         <h1>Research</h1>
-        <p>Enter a topic or CVEs, or select intelligence records.</p>
+        <p>Assess a topic, CVEs, or selected intelligence records and save the findings locally.</p>
         <a href="/reports">Open writing workspace</a>
       </header>
       <section className="panel research-panel">
@@ -102,10 +42,11 @@ export default function ResearchForm({ initialPage }) {
             <label>Find records
               <input name="query" maxLength={100} placeholder="CVE, product, or keyword" />
             </label>
-            <button className="button" disabled={searching || pending}>Search records</button>
+            <button className="button" disabled={searching || pending}>{searching ? "Searching…" : "Search records"}</button>
           </div>
         </form>
-        {page.error && <p role="status" className="research-meta">{page.error}</p>}
+        {initialPage.transferError && <p className="notice" role="alert">{initialPage.transferError} <a href="/intelligence">Open Intelligence</a></p>}
+        {page.error && <p role="alert" className="research-meta">{page.error}</p>}
         {!page.error && !page.records.length && <p className="research-meta">No matching local records.</p>}
         {!!page.records.length && (
           <fieldset className="research-picker" disabled={pending || searching}>
@@ -147,7 +88,7 @@ export default function ResearchForm({ initialPage }) {
           {state.error && <p role="alert">{state.error}</p>}
         </form>
       </section>
-      {!pending && state.result && <ResearchResults result={state.result} />}
+      {!pending && state.result && <ResearchAssessment result={state.result} />}
     </>
   );
 }
