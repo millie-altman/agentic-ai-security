@@ -2,12 +2,13 @@
 
 *Security-first cyber threat intelligence platform designed for agentic AI integration.*
 
-**Version target:** v0.1.0 — Secure Intelligence Collection Foundation  
-**Status:** Local workbench implemented through Phase 8 | Release preparation
+**Release target:** v0.1.0 local ThreatLens MVP
+
+**Status:** Portfolio release preparation
 
 **Project:** Agentic AI Security Lab · Cyber Grad Chronicles
 
-ThreatLens collects authorized cyber threat intelligence and keeps a verified local history. The workbench supports local search and comparison, on-demand AI research and drafting, human review, and Markdown export with publication recorded by the operator.
+ThreatLens collects authorized cyber threat intelligence and keeps a verified local history. The workbench supports local search and comparison, on-demand AI research and drafting, human review, and Markdown export with publication recorded by the operator. It runs on a trusted workstation and is intended for defensive research and portfolio demonstration.
 
 ## Original project proposal
 
@@ -99,14 +100,14 @@ flowchart TD
     H --> G[CGC research article]
 ```
 
-This is a target architecture, not an operational agent workflow. Citation checks, injection defenses, confidence assessment, tool permissions and publication approval must be implemented and evaluated before enabling agents.
+This diagram preserves the original autonomous orchestration proposal. The MVP implements citation checks, tool-free model calls and human approval in its operator-driven workflow. Autonomous orchestration, cross-source verification and live model evaluation remain future work.
 
 ## Intelligence sources
 
 | Source | Intelligence type | Status |
 |---|---|---|
 | [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Known exploited vulnerabilities | Enabled |
-| [NIST NVD](https://nvd.nist.gov/developers/vulnerabilities) | Recent CVEs and available CVSS base metrics | Enabled |
+| [NIST NVD](https://nvd.nist.gov/developers/vulnerabilities) | Recently modified CVEs and available CVSS base metrics | Enabled |
 | [CISA cybersecurity advisories](https://www.cisa.gov/cybersecurity-advisories/all.xml) | Advisories | Enabled |
 | [MITRE ATT&CK](https://attack.mitre.org) | Adversary tactics and techniques | Proposed |
 | [FIRST EPSS](https://www.first.org/epss/api) | 30-day exploitation probability, percentile and scoring date | Enabled as CVE enrichment |
@@ -127,37 +128,45 @@ Research uses the OpenAI Responses API through the hash-locked Python SDK. RSS a
 
 ## Getting started
 
-The verified environment is Windows with PowerShell and Python 3.12.10. Run from the ThreatLens directory after cloning the repository and checking out the intended revision. Collection setup requires no LLM API key.
+Use Windows PowerShell, Python **3.12.10**, and Node.js **22 or later** with npm on your PATH. If multiple Python versions are installed, use the full path to the 3.12.10 interpreter for the version check and virtual environment command. Use a short local checkout path on Windows to avoid path length failures when installing the SDK. For a clone, navigate to `projects/threat-lens` under the repository root.
 
 ```powershell
-git clone https://github.com/millie-altman/agentic-ai-security.git
-cd agentic-ai-security
-# During release preparation only:
-git switch feature/threatlens-mvp
-cd projects/threat-lens
-py -3.12 -m venv .venv
+python --version
+node --version
+python -m venv .venv
 $python = '.\.venv\Scripts\python.exe'
 & $python --version
-```
-
-Confirm the interpreter is exactly 3.12.10 before installing. Install the bootstrap lock first, then choose the runtime or development lock in a fresh environment.
-
-```powershell
 & $python -m pip install --require-hashes --no-cache-dir --only-binary=:all: -r docs/requirements-bootstrap-lock.txt
 & $python -m pip install --require-hashes --no-cache-dir --only-binary=:all: -r docs/requirements-lock.txt
 & $python -m pip check
-& $python main.py
+npm.cmd ci --ignore-scripts
+$env:Path = (Resolve-Path '.\.venv\Scripts').Path + ';' + $env:Path
+npm.cmd run dev
 ```
 
-Collection requires network access to the enabled entries in `config/sources.yaml` and writable local data directories. Set `NVD_API_KEY` in the environment or in `.env` to opt in to authenticated NVD requests. The environment takes precedence, and an empty key uses the public quota. FIRST EPSS and the feeds require no keys. Keep credentials and generated snapshots out of Git.
+Both Python version checks should report 3.12.10. The PATH change applies only to the current PowerShell session and ensures the npm script starts the project's Python interpreter. Open [ThreatLens](http://127.0.0.1:3000) and check [API health](http://127.0.0.1:8000/health). The empty catalog is expected on first run. Settings and local navigation work without credentials. To collect live public intelligence, select **Update Intelligence** or run `& $python main.py` in a second PowerShell session from the project directory after defining `$python` there. Collection requires network access and writable project data directories. Press Ctrl+C to stop the development server.
+
+### Configuration and environment variables
+
+The dashboard and public collectors require no `.env`. To configure optional keys or a model, copy `.env.example` to `.env` in the ThreatLens directory and edit only the settings you need. Process environment values take precedence over the same variables in `.env`. Keep `.env` out of Git.
+
+| Variable | Purpose |
+|---|---|
+| `OPENAI_API_KEY` | Server-side OpenAI API credential for explicit research, drafting, historical analysis, and AI revisions. Supply it together with `OPENAI_MODEL` only when you intend to use those operations. |
+| `OPENAI_MODEL` | Model available to your OpenAI API project that supports Responses Structured Outputs. The app has no fallback model. |
+| `NVD_API_KEY` | Optional key for the NVD API. An empty or absent key uses the public quota. ThreatLens sends the key only to the authorized NVD host. |
+| `PORT` | Next.js port for `npm.cmd run dev`, default 3000. Set it in PowerShell before starting if you need a different port. |
+| `UVICORN_PORT` | FastAPI port and the port used by the Next.js server to reach it, default 8000. Set it in PowerShell before starting. |
+
+For a demonstration with no AI requests, leave the OpenAI variables unset and keep the AI controls disabled in Settings or set `ai.enabled: false` in `config/settings.yaml`. The provider client caches its configuration after initialization. Restart ThreatLens after changing its credentials or model. FIRST EPSS, CISA KEV, CISA advisories and the approved RSS feeds need no keys. The app has no GitHub or blog publishing credentials.
 
 The CLI saves the validated CISA KEV catalog when available in `data/raw/`, and normalized records in `data/processed/`, with SHA-256 sidecars. Both the CLI and dashboard resolve these directories from the ThreatLens project root. Opening the dashboard reads the newest processed snapshot that passes checksum and schema validation. If a newer snapshot fails verification, the dashboard can still show an older verified snapshot. Opening or refreshing the dashboard does not collect intelligence or call AI.
 
 A source failure is logged and a run with usable records can complete as `PARTIAL`. If KEV is unavailable and no other record source returns data, the previous snapshot stays available. Raw snapshots contain serialized validated data.
 
-### Snapshots and Research Library
+### Snapshots & Research Library
 
-Open **Snapshots and Research Library** in the localhost dashboard to browse collection and research history. Search by CVE or topic, source ID, and UTC date. The library checks SHA-256 sidecars and schemas before showing previews or issuing JSON downloads. Corrupt or incomplete entries appear with a failed integrity status.
+Open **Snapshots & Research Library** in the localhost dashboard to browse collection and research history. Search by CVE or topic, source ID, and UTC date. The library checks SHA-256 sidecars and schemas before showing previews or issuing JSON downloads. Corrupt or incomplete entries appear with a failed integrity status.
 
 Collections keep their records and source status in one timestamped snapshot. Older snapshots remain readable. Explicit research saves a separate assessment with the original collection ID, evidence, citations, uncertainties, and reported provider usage. The library searches both collections and saved assessments. It connects research to draft, finished, and published articles through the research ID. **Generate article with AI** is an explicit writing request and can consume API credits.
 
@@ -169,15 +178,7 @@ Use **View Snapshot** to inspect the collection date, integrity, source status, 
 
 ### Local dashboard
 
-From `projects/threat-lens`, activate the Python virtual environment with either lock installed as described above. With Node.js 22 or newer available, run:
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-npm.cmd ci --ignore-scripts
-npm.cmd run dev
-```
-
-Open [the dashboard](http://127.0.0.1:3000). The command runs Next.js on port 3000 and FastAPI on port 8000, both bound to `127.0.0.1`. Set `PORT` and `UVICORN_PORT` before starting to change the respective ports. Press Ctrl+C to stop both. The API exposes `GET /health` and `GET /intelligence`. The catalog applies filters before sorting and pagination.
+The launcher starts Next.js and FastAPI on `127.0.0.1`. The catalog applies filters before sorting and pagination. If either default port is occupied, set both port overrides to available values before launching and use the resulting dashboard URL.
 
 Use **Update Intelligence** in the dashboard or run `python main.py` in another activated terminal. The CLI and dashboard use the same collection pipeline. It merges recent observations with the newest verified baseline, retains earlier observations, and records source status plus added and updated counts. The dashboard can run offline against existing snapshots. Missing scores display as **Unavailable**, and KEV shows **Listed** or **Unlisted** only when catalog evidence supports that status.
 
@@ -211,9 +212,9 @@ Use **Manual Editing** to edit or save a local revision, or enter feedback and e
 
 ### Review and record publication
 
-Open **Human Review**, select a draft, and preview its Markdown. Inspect linked evidence and citation warnings, then approve the saved revision or reject it with optional feedback. Approval requires a verified inline citation and References section. Manual changes create a new revision and revoke an earlier approval. Rejected articles need a new revision before approval. Review history preserves decisions, feedback and content hashes. Only **Request AI Revision** can use API credits in this review workflow.
+Open **Human Review**, select a draft, and preview its Markdown. Inspect linked evidence and citation warnings, then approve the saved revision or reject it with optional feedback. Approval requires a verified inline citation and References section. Saved article bodies reject HTML, images, and inline links. Use the managed citations for sources. Manual changes create a new revision and revoke an earlier approval. Rejected articles need a new revision before approval. Review history preserves decisions, feedback and content hashes. Only **Request AI Revision** can use API credits in this review workflow.
 
-Approval binds the revision to the SHA-256 of its exact UTF-8 Markdown bytes and writes the finished file to `data/articles/finished/<article-id>.md`. An existing destination or duplicate approved hash blocks the operation. Copy and download are available from the preview. A failed integrity check blocks export and publication in the review dashboard.
+Approval binds the revision to the SHA-256 of its exact UTF-8 Markdown bytes and writes the finished file to `data/articles/finished/<article-id>.md`. An existing destination or duplicate approved hash blocks the operation. Drafts can be copied or downloaded separately for editing. For a finished or published revision, the review dashboard blocks export if the approved file or references fail revalidation. Publication requires a verified finished revision.
 
 After you publish the approved Markdown externally, open **Publishing**, select the finished article, confirm that you published those exact bytes, and select **Mark as Published**. The application moves the checked file to `data/articles/published/<article-id>.md`. You can record the external HTTPS URL and date. This operation records work you completed outside ThreatLens. It performs no network publishing.
 
@@ -232,6 +233,10 @@ In a separate fresh Python 3.12.10 environment, install the bootstrap lock as ab
 ```
 
 The Phase 8 local run passed 500 tests, including 380 application tests and 120 CI evidence tests. Combined statement and branch coverage was 98.36% for the application and 98.67% for the CI evidence module, exceeding both 98% gates. Bandit, the five Python audits, npm audit, the production build, and independent validation of all nine fresh reports passed. The loopback HTTP checks covered every page and both record handoffs with unchanged AI usage. See the [verification record](docs/development-log.md#local-verification) for scope and results.
+
+The Phase 9 security audit of the Phase 8 workbench passed 506 tests with 98.26% application coverage and 100.00% CI evidence module coverage. Its mocked browser run verified download of the exact approved Markdown and observed only three explicitly requested AI actions. See the [audit findings and verification](docs/development-log.md#phase-8-implementation-audit).
+
+The final MVP verification repeated the 506-test run and both coverage gates, with 98.26% application coverage and 100.00% CI evidence module coverage. It also confirmed the production build, a clean Windows install, loopback startup without credentials, and the display of a newly collected, verified partial snapshot. See the [final gate and setup results](docs/development-log.md#final-mvp-gates).
 
 ## CI/CD security
 
@@ -262,7 +267,7 @@ NVD collects CVEs modified in the trailing 24 hours, with up to eight pages of 2
 - [x] Secure persistence, integrity verification and threat modeling
 - [x] Dependency governance and CI/CD security engineering
 - [x] NVD, FIRST EPSS, CISA advisories and approved RSS integration
-- [ ] Release documentation, final verification, pull request and v0.1.0 release
+- [ ] Open the release pull request, tag v0.1.0, and publish the release
 
 ### Phase 2 — AI analysis
 - [x] Connect the Responses API and validate structured research output
@@ -282,7 +287,7 @@ NVD collects CVEs modified in the trailing 24 hours, with up to eight pages of 2
 - [ ] Live model hallucination, attribution and prompt-injection evaluations
 
 ### Phase 5 — Dashboard and reporting
-- [x] Local Next.js dashboard and read-only snapshot API
+- [x] Local Next.js dashboard and loopback API for catalog reads and explicit actions
 - [x] Research form and cited results
 - [x] Technical briefs, executive summaries and public articles
 - [x] Markdown export, review queue and local publication recording
@@ -304,7 +309,16 @@ NVD collects CVEs modified in the trailing 24 hours, with up to eight pages of 2
 - [x] Operator, architecture, threat model, dependency, and lab documentation
 - [ ] Broader source coverage, cross-source claim verification, and production deployment evaluation
 
+### Phase 9 - Security audit and MVP preparation
+
+- [x] Audit the local threat model, model permissions, approval, storage, and dependency controls
+- [x] Verify the mocked browser workflow through approval and exact Markdown download
+- [x] Prepare the operator guide, architecture, security evidence and portfolio case study
+- [ ] Run hosted CI on the proposed release revision and publish the approved release
+
 ## Documentation
+
+- [Portfolio overview and synthetic demo](docs/portfolio.md)
 
 - [System architecture](docs/architecture.md)
 - [Threat model](docs/threat-model.md)

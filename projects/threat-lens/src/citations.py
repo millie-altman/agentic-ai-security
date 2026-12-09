@@ -12,6 +12,7 @@ REFERENCE_LIKE = re.compile(r"^[ \t]*\[[^\]]+\]\s*:", re.MULTILINE)
 MARKER_LIKE = re.compile(r"(?<!\\)\[\s*(S[0-9]+)\s*\]", re.IGNORECASE)
 DEFINITION = re.compile(r"^\s{0,3}\[(S[0-9]+)\]:[ \t]*(.*?)\s*$", re.IGNORECASE)
 REFERENCE_ROW = re.compile(r"^- \[S[0-9]+\](?: — .+)?$")
+ACTIVE_MARKDOWN = re.compile(r"<[a-z/!?]|!\[|\]\s*\(", re.IGNORECASE)
 REFERENCE_HEADING = "## References"
 NO_REFERENCES = "No verified sources cited."
 
@@ -55,6 +56,8 @@ def split_markdown(markdown, evidence):
         else:
             body.append(line)
     text = "\n".join(body).strip()
+    if ACTIVE_MARKDOWN.search(text):
+        raise CitationError("Remove HTML, images, and inline links. Use verified citation markers for links.")
     markers = set(CITATION.findall(text))
     if (not markers <= evidence.keys() or CITATION_OVERRIDE.search(text) or REFERENCE_LIKE.search(text)
             or any(match[0] != f"[{match[1].upper()}]" for match in MARKER_LIKE.finditer(text))):

@@ -22,63 +22,12 @@ and lab-writeup.md
 - move bootstrap-audit.json, development-environment-audit.json, development-lock-audit.json,
 runtime-environment-audit.json, and runtime-lock-audit.json to threat-lens if necessary. 
 
-- update SECURITY.md to reflect changes of all projects in /agentic-ai-security/projects
+- DONE update SECURITY.md to reflect changes of all projects in /agentic-ai-security/projects
 
-- send Phase 8.3: improve UX and UI
-    Refine the ThreatLens UI and UX without rebuilding working functionality.
+- DONE send Phase 8.3: improve UX and UI
 
-Organize the sidebar into:
-- Intelligence
-- Snapshots & Research Library
-- Research
-- Reports
-- Human Review
-- Publishing
-- Settings
+- DONE send Phase 8.4: documentation edits
 
-Add short page descriptions explaining each page's purpose.
+- DONE send Phase 9: security 
 
-Improve the Intelligence page with pagination, sorting, keyword search, source filters, topic filters, publication date ranges, CVSS severity, EPSS probability, and KEV status.
-
-Use existing metadata and deterministic topic classification. Do not use OpenAI for filtering or categorization.
-
-Allow users to select single or multiple intelligence records and send them to Research or Reports.
-
-Improve loading states, error messages, empty states, status indicators, navigation, and responsive design.
-
-Maintain the existing black, charcoal, and muted gold aesthetic.
-
-Consolidate redundant components and folders where useful. Preserve existing storage and security controls.
-
-Keep all AI execution explicitly user-triggered.
-
-Run existing tests and verify using npm.cmd run dev.
-
-Do not commit or push yet.
-
-- send Phase 8.4: documentation updates.
-    Update the ThreatLens documentation through Phase 8 based on the actual implementation and verified test results.
-
-Update:
-- README.md
-- docs/development-log.md
-- docs/architecture.md
-- docs/threat-model.md
-- docs/dependency-management.md
-- docs/lab-writeup.md
-
-Preserve the original project proposal, historical accomplishments, development history, and previous security evidence.
-
-Document intelligence updates, incremental collection, deduplication, persistent snapshots, research history, citation validation, human review, Markdown publishing, dashboard navigation, and on-demand AI execution.
-
-Explain the purpose of each dashboard page and include updated architecture diagrams.
-
-Document API usage controls, trust boundaries, source verification, storage integrity, approval enforcement, and remaining risks.
-
-Update setup instructions using npm.cmd run dev.
-
-Run existing functional tests, security tests, coverage gates, dependency audits, frontend checks, and CI evidence validation.
-
-Only document verified results. Distinguish completed functionality from future enhancements.
-
-Do not initiate paid AI requests, commit, or push yet.
+- DONE send Phase 10: final documentation and security testing

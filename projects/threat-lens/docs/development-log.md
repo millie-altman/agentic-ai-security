@@ -78,7 +78,7 @@ CISA KEV (HTTPS) → Collector → Schema validation → Normalizer → Deduplic
 - Tests: 84/84 · Statement 95% · Branch 84% · Combined 93%
 - Secret and repository hygiene verified (`.env`, venv, coverage artifacts, snapshots, and audit reports are all git-ignored; only `.env.example` was found)
 
-![Coverage baseline: 93% combined](images/coverage-1c1-baseline-93.png)
+The report recorded 93% combined coverage.
 
 *Weakest areas at baseline: `config_loader.py` (85% combined), `json_storage.py` (89%), `main.py` (95%), `cisa_collector.py` (94%).*
 
@@ -86,7 +86,7 @@ CISA KEV (HTTPS) → Collector → Schema validation → Normalizer → Deduplic
 
 Added 30 adversarial tests covering malformed or missing config, **unsafe YAML object construction**, bad registries, wrong URL and allowlist types, explicit source enablement, case-insensitive hostnames, and standard HTTPS port handling.
 
-![Coverage after configuration hardening: 96% combined](images/coverage-1c2-config-96.png)
+![Coverage after configuration hardening: 96% combined](../images/coverage-1c2-config-96.png)
 
 ### 1C.3: Storage hardening
 
@@ -96,7 +96,7 @@ Added 30 adversarial tests covering malformed or missing config, **unsafe YAML o
 - Improved atomic write handling, cleanup of incomplete snapshots, filename collision protection
 - Live run re-verified: 1,805 records, integrity True, 2.27 s
 
-![Coverage after storage hardening: 97% combined](images/coverage-1c3-storage-97.png)
+![Coverage after storage hardening: 97% combined](../images/coverage-1c3-storage-97.png)
 
 ### 1C.4: Collector hardening
 
@@ -106,7 +106,7 @@ Added 30 adversarial tests covering malformed or missing config, **unsafe YAML o
 - Retry delay capped at 60 s
 - Live run re-verified: 200 OK, 1 attempt, 1,805 records, 2.51 s
 
-![Coverage after collector hardening: 98% combined](images/coverage-1c4-collector-98.png)
+![Coverage after collector hardening: 98% combined](../images/coverage-1c4-collector-98.png)
 
 ### 1C.5: Application integrity testing
 
@@ -118,7 +118,7 @@ Goal: **detected tampering, inconsistency, or incomplete processing must never y
 - Third-party HTTP logging restricted
 - Live run re-verified: 1,805 records, integrity True, 2.45 s, exit 0
 
-![Coverage after application integrity testing: 99% combined](images/coverage-1c5-integrity-99.png)
+![Coverage after application integrity testing: 99% combined](../images/coverage-1c5-integrity-99.png)
 
 ### Hardening progression
 
@@ -494,3 +494,80 @@ Updated installation and operation, architecture, trust boundaries, dependency g
 The first installed-runtime audit used an older environment whose inventory missed current locked packages. Rebuilt the runtime from the bootstrap and runtime hash locks, then reran the audit and independently checked the package inventory. The reported result is from that rebuilt environment.
 
 Verification used saved snapshots and automated fixtures or mocks. The Phase 8 run included no live AI requests, live collection, hosted CI run, or interactive browser and viewport evaluation. The earlier hosted and browser results remain recorded above.
+
+## Phase 8 implementation audit
+
+This is the Phase 9 security audit of the completed Phase 8 workbench. The historical heading remains the link target for earlier references.
+
+Reviewed the local implementation against `AGENTS.md` and traced external intelligence, model inputs and outputs, usage accounting, review state, backup restore and the CI artifact checks.
+
+| Area | Review outcome |
+|---|---|
+| Prompt injection and model permissions | Source excerpts and user-supplied text enter the data payload. The mocked request confirmed zero tools, no tool choice, and `store=False`. Existing regressions reject tool responses, malformed output and unknown citation IDs. A real model can still draw a wrong conclusion. |
+| Explicit AI and usage | Research, writing, historical analysis and AI revisions require explicit POST actions. The YAML gate, persisted switch, duplicate receipts and UTC-day reservations remain in place. Collection, GET navigation, selection, manual actions, approval and local publication use no provider path. SDK retries and charged spend are outside the reservation counter. |
+| Secrets, URLs, and trust boundaries | Provider credentials stay server-side. Reviewed ignored configuration, placeholder credentials, sanitized errors, fixed provider URL, exact source hostname allowlists, bounded HTTPS requests, and disabled redirects. Direct machine-local callers remain trusted. |
+| Markdown and review | Closed the manual-edit gap for active Markdown and reused the body guard for generated content. Approval, publication and verified export recheck references and stored bytes. Reference membership supports provenance. It does not prove that the source supports a claim. |
+| Persistence and recovery | Reviewed bounded checksum and schema validation, fallback, restore staging, path validation, and source-scoped deduplication. Closed the destination race with exclusive file publication. Regression tests cover preservation of the competing file. Filesystem and SQLite operations remain separate. |
+| Loopback authorization and CSRF | Preserved Host checks, explicit JSON action headers and absence of CORS permissions. Added rejection of a supplied foreign Origin and tested the affected AI and review paths alongside preflight. |
+| Complexity and dependency scope | Removed the duplicate CI validator entry point and reused the browser Markdown download function in both workspaces. Kept the dependency manifests, locks and existing evidence policy intact. |
+
+
+### Audit verification
+
+| Check | Result |
+|---|---|
+| Functional and security regression suite | 506 passed, including 386 application tests and 120 CI evidence tests. Application statement and branch coverage was 98.26%, above the 98% gate. |
+| Separate CI evidence suite | 120 passed with 100.00% combined coverage, above the 98% gate. These tests also appear in the full suite. |
+| Python compilation and Bandit | Compilation passed. Bandit reported zero findings across 3,625 lines. |
+| Dependency checks | Both Python environments passed `pip check`. Fresh audits reported zero known vulnerabilities across the three Python locks, the two installed environments, and the npm lock. |
+| CI evidence | The independent validator accepted all nine fresh reports in `ci-artifacts/phase8-audit/`. Earlier evidence was retained. |
+| Frontend and loopback | `npm.cmd run build` passed. The unmodified `npm.cmd run dev` command started both services on 127.0.0.1 in an isolated verification workspace. All seven pages and Overview returned HTTP 200. Both services rejected a foreign Host with HTTP 400. Passive navigation left the real app's usage unchanged. |
+| Mocked browser workflow | Headless Chromium collected a synthetic advisory, displayed injected HTML as text, handed a record to Research, generated and revised a cited report, approved it, downloaded Markdown, checked the downloaded SHA-256 against approval, and recorded publication locally. The narrow viewport catalog fit without page overflow. Only the three explicit AI actions increased the mock API's usage counter. |
+| Development log redaction | Disabled Next.js request URL and server-function argument tracing. The rerun confirmed that synthetic query, research topic and review feedback markers were absent from the development log. |
+| Checked source and configuration | `.env` was ignored, and only `.env.example` matched the tracked credential-file check. A targeted scan of source, tests and docs found no matching OpenAI, GitHub, or AWS credential patterns. This check did not inspect repository history or validate the contents of private local configuration. |
+
+The browser workflow used separate temporary application data and mocked all provider and source HTTP calls. The real dev smoke checks were read-only. This audit did not run hosted CI, measure live model accuracy or billing, collect live source data, or exercise an external publisher.
+
+## MVP release preparation
+
+Prepared the v0.1.0 local workbench documentation and reconciled the Phase 9 audit with the observed implementation. The release candidate uses the existing operator-triggered collection, research, writing, approval and Markdown workflow. Removed unused integration placeholders from `.env.example` after checking the runtime readers. The three supported application variables and the two launcher port overrides are documented in the README. No application features, dependency locks, or persistent data were changed.
+
+The first install attempt exposed two onboarding issues on this workstation. The Windows Python launcher did not resolve 3.12, although `python` on PATH reported the required 3.12.10. The initial nested verification checkout also exceeded the Windows path limit during OpenAI SDK installation. The README now uses the interpreter on PATH and calls out short checkout paths. Verification was retried in a shorter isolated directory.
+
+
+### Final MVP gates
+
+| Check | Result |
+|---|---|
+| Functional and security suite | 506 passed, including 386 application tests and 120 CI evidence tests. |
+| Application coverage | 98.26% combined statement and branch coverage. The 98% gate passed. |
+| Separate CI evidence coverage | 120 passed at 100.00% combined coverage. The 98% gate passed. These tests also run in the full suite. |
+| Compilation and Bandit | Passed. Bandit reported zero findings across 3,625 lines. |
+| Dependency checks | Both Python environments passed `pip check`. The three Python locks, the two installed Python environments, and the npm lock reported zero known vulnerabilities at audit time. |
+| CI evidence validation | Accepted all nine freshly generated reports in `ci-artifacts/mvp-verification/`. |
+| Production build | `npm.cmd run build` passed in the clean install. |
+| First-run install and startup | Python 3.12.10, Node.js 24.20.0 and npm 11.19.0. Fresh bootstrap and runtime locks installed with hash checking and binary-only packages. `npm.cmd ci --ignore-scripts` installed the frontend from its lock. `npm.cmd run dev` started both services on loopback with alternate ports. The health endpoint, empty catalog and all seven pages plus Overview responded successfully. Usage stayed at zero. |
+
+A credential-free live `python main.py` run in the clean install completed on December 9, 2026. It saved and reloaded 3,639 verified records in 140.49 seconds. The snapshot held 1,819 CISA KEV entries, 1,815 NVD observations and five Cisco Talos items. FIRST EPSS scores were present on 2,497 records. CISA advisories were unavailable in that run, so the stored status was `PARTIAL`. Intelligence and the Library opened the new catalog and API usage remained at zero. The counts and elapsed time describe that run only.
+
+The nested verification directory triggered a Next.js workspace-root warning because both the parent and test checkout contained npm locks. The frontend dependencies resolved from the clean install and matched its lock. The verification did not alter the project-root runtime data or existing evidence.
+
+The final gates ran locally. The earlier Phase 9 browser evidence remains the record of the mocked writing, approval, and export workflow. No paid AI calls or external publishing operations were made.
+
+## Final release readiness review
+
+The active branch was `feature/threatlens-mvp`. All gates below ran against the working tree. The staged file set was reviewed separately.
+
+| Gate | Fresh local result |
+|---|---|
+| Regression suite | 506 passed, comprising 126 functional, 260 application security, and 120 CI evidence tests. |
+| Coverage | 98.26% application and 100.00% CI evidence module combined statement and branch coverage. Both 98% gates passed. |
+| Static analysis | Python compilation passed. Bandit reported zero findings across 3,625 application and CI lines, plus zero findings across 72 demo lines scanned separately. |
+| Dependencies | Both Python environments passed dependency consistency checks. Three Python lock audits, two installed-environment audits, and the npm audit reported zero known vulnerabilities at review time. |
+| Frontend and evidence | `npm.cmd run build` passed. The independent validator accepted all nine fresh reports under ignored `ci-artifacts/final-readiness/`. |
+
+The release file review checked branch changes against the local `origin/main` ref, the staged index, and pending working files. Targeted text scans found no matching credential patterns. Generated intelligence, research snapshots, approval databases, logs, and build output were absent from the proposed paths. The one staged file was a generated audit JSON, with four more generated audit JSON files untracked at repository root. Keep those reports in ignored evidence storage when assembling the release commit.
+
+The portfolio uses the public-source Intelligence screenshot. Other untracked dashboard captures display local drafts, research or usage. A tracked historical coverage screenshot shows a workstation path and browser chrome. The log retains the historical coverage number without embedding that screenshot. The tracked image still needs sanitizing or excluding from the release tree. Earlier commits remain outside the scope of any tip-only cleanup.
+
+Local technical gates passed. The release file set needs curation and hosted CI against the final revision. The case study and demo distinguish the prior mocked browser run from live source collection and the latest local gate run. The app remains a trusted-workstation MVP. Live model accuracy, source completeness, authenticated provenance, and crash-atomic multi-file recovery remain limitations.

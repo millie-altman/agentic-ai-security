@@ -7,11 +7,12 @@
 | Project | ThreatLens |
 | Version | 0.1.0 (release target) |
 | Organization | Cyber Grad Chronicles |
-| Architecture | Modular Python application |
+| Architecture | Next.js workbench and loopback FastAPI with a modular Python pipeline |
 | Environment | Local development; hosted Windows CI |
 | Original document | November 25, 2026 |
-| Updated | November 28, 2026 |
-| Status | Foundational MVP, release preparation |
+| Foundational CI update | November 28, 2026 |
+| Current scope | Phase 9 security audit and portfolio MVP preparation |
+| Status | Local MVP release preparation |
 
 ## 2. System Overview
 
@@ -89,7 +90,7 @@ flowchart LR
     P -->|Operator export| O
 ```
 
-`npm.cmd run dev` launches Next.js and FastAPI on loopback. Next.js retrieves intelligence server-side with caching disabled and a five-second timeout. Both listeners check the Host header. FastAPI exposes no cross-origin permissions. The catalog applies metadata and keyword filters before pagination. Topics use the stored intelligence type. Publication date bounds are inclusive UTC dates. The default order uses KEV addition date where present and publication date otherwise.
+`npm.cmd run dev` launches Next.js and FastAPI on loopback. Next.js retrieves intelligence server-side with caching disabled and a five-second timeout. Both listeners check the Host header. FastAPI exposes no cross-origin permissions and rejects mutation requests with a supplied foreign Origin. Loopback server actions and CLI-style requests can omit Origin and still require the explicit JSON request header. The catalog applies metadata and keyword filters before pagination. Topics use the stored intelligence type. Publication date bounds are inclusive UTC dates. The default order uses KEV addition date where present and publication date otherwise.
 
 | Route or operation | Behavior |
 |---|---|
@@ -118,13 +119,35 @@ The API stores successful results and their checksums under `data/research/`. Th
 
 Explicit POST actions start research, generate a draft from saved research, combine research with writing, or request AI revisions. The combined workflow matches saved research by verified snapshot, topic, identifiers and selections. If it needs new research, it saves the result before writing. The writer loads checksum-verified findings, keeps uncertainty explicit, and resolves its citation IDs through the saved evidence. The application generates source links and rejects model-provided links, unsafe Markdown, and unsupported CVEs.
 
-The shared client runs without tools and uses the same input and output bounds for research and writing. A local SQLite ledger persists the dashboard AI switch and request receipts. It rejects reused request IDs and equivalent operation payloads submitted within 60 seconds. Each UTC day allows 20 requests and 30 reserved call slots. One operation can reserve two slots when it needs both fresh research and writing. Token totals reflect provider-reported usage. The YAML setting remains a server-level gate. GET actions and manual changes never call the provider. Manual editing saves a new immutable Markdown revision and checked metadata to the draft directory.
+The shared client runs without tools and uses the same input and output bounds for research and writing. A local SQLite ledger persists the dashboard AI switch and request receipts. It rejects reused request IDs and equivalent operation payloads submitted within 60 seconds. Each UTC day allows 20 requests and 30 reserved call slots. One operation can reserve two slots when it needs both fresh research and writing. Token totals reflect provider-reported usage. The YAML setting remains a server-level gate. GET actions and manual changes never call the provider. Manual editing saves a new immutable Markdown revision and checked metadata to the draft directory. Manual and generated article bodies share the same active Markdown check. The preview renders text and validated citation links rather than interpreting arbitrary Markdown.
 
 ### Human review and local publication
 
 The review UI shows clickable source references, available publication and retrieval dates, and warnings for uncited paragraphs and unsupported CVEs. The server checks citation identifiers and destinations against saved authorized evidence. Approval and publication require a verified inline citation and checked References section. The loopback review endpoints read draft history and accept explicit approval, rejection, and publication confirmation. Approval includes the selected revision ID and hash shown in the preview. The server verifies both against stored Markdown, writes a finished file exclusively, and records the decision and hash in SQLite. The digest of an active approval is unique across finished and published articles. An edit creates a new revision, removes the previous finished copy, and clears its active approval. The history keeps the original decision and hash.
 
-Publication confirms a prior external action. The server rechecks the active revision, the approved hash, and the finished file before writing exclusively to the published path and removing the finished copy. An optional HTTPS URL and date are stored as metadata. SQLite serializes competing decisions. Failed transitions attempt filesystem rollback, and reads and publication checks surface file and ledger inconsistencies. SQLite and the filesystem do not share a crash-atomic transaction.
+Publication confirms a prior external action. The server rechecks the active revision, the approved hash, and the finished file before writing exclusively to the published path and removing the finished copy. An optional HTTPS URL and date are stored as metadata. Before approved export, the review response rechecks both the finished or published file and the references. The browser download uses the exact saved Markdown. SQLite serializes competing decisions. Failed transitions attempt filesystem rollback, and reads and publication checks surface file and ledger inconsistencies. SQLite and the filesystem do not share a crash-atomic transaction.
+
+### MVP operator workflow
+
+```mermaid
+flowchart LR
+    U[Operator] -->|Refresh| C[Authorized public collectors]
+    C --> S[Verified persistent snapshot]
+    S --> L[Intelligence and library]
+    L -->|Select inputs| R[Research or Reports]
+    R -->|Explicit research| A[Tool-free OpenAI Responses API]
+    A --> E[Validated research with citations]
+    E -->|Explicit writing or AI revision| A
+    A --> D[Checked Markdown revision]
+    D --> H[Operator reviews citations and exact bytes]
+    H -->|Approve revision and digest| F[Finished Markdown]
+    F -->|Copy or download| M[Manual external publication]
+    M -->|Operator confirms| P[Local published record]
+```
+
+Selecting records, opening research history, previewing Markdown, and manually editing or approving a draft do not start the model. The collection path uses CISA KEV, NVD, FIRST EPSS, CISA advisories and Cisco Talos. The OpenAI Responses request is the only inference integration. Publication confirmation records local state and optional external metadata. The workbench does not contact a publishing service.
+
+Use [the operator setup](../README.md#getting-started) for loopback startup and the [Phase 9 audit record](development-log.md#phase-8-implementation-audit) for verified safeguards. The MVP assumes one trusted workstation. Multi-user access, durable background scheduling, and independent claim verification remain future work.
 
 ## 5. Component Responsibilities
 
@@ -223,6 +246,8 @@ Controls include unique filenames, atomic individual writes, SHA-256 generation 
 
 Source snapshots are serialized validated data, not necessarily byte-for-byte HTTP responses. Checksums detect changes relative to the stored checksum; they are not digital signatures or independent source authentication. Individual atomic writes do not make an entire run transactional. Failed-run snapshots may remain on disk.
 
+New snapshot payloads and sidecars are written to temporary files in the target directory. The writer flushes each file, then publishes it with an exclusive hard link. A destination that appears after the initial check is preserved. The payload and its sidecar remain separate operations. Backup restoration also uses exclusive links.
+
 Research artifacts retain the snapshot name, evidence and usage. Drafts link to research by ID. The library follows these links to article state. Backup restore validates file identifiers, paths, digests, schemas, authorized source references and conflicts. Identical existing files are reused.
 
 ## 9. Trust Boundaries
@@ -251,7 +276,7 @@ The following are supplemental architectural surfaces, not new STRIDE threat ide
 | 5 | Unexpected failure |
 | 130 | Operator interruption |
 
-Operational logging uses UTC timestamps and restricts sensitive exception details. It is not an immutable or independently authenticated audit trail. The CI validator has a separate exit-code contract: 0 for accepted evidence, 1 for detected validation or handled input failures.
+Operational logging uses UTC timestamps and restricts sensitive exception details. Next.js development request URL and server-function invocation logging are disabled so search parameters and action arguments stay out of those traces. It is not an immutable or independently authenticated audit trail. The CI validator has a separate exit-code contract: 0 for accepted evidence, 1 for detected validation or handled input failures.
 
 ## 11. Technology Stack
 

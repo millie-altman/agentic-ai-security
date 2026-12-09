@@ -159,7 +159,7 @@ class JSONStorage:
         path: Path,
         content: bytes,
     ) -> None:
-        """Write a file without exposing partially written content."""
+        """Publish complete bytes without overwriting an existing file."""
 
         path = self._validate_path(path)
 
@@ -181,7 +181,7 @@ class JSONStorage:
 
                 os.fsync(temporary_file.fileno())
 
-            os.replace(temporary_path, path)
+            os.link(temporary_path, path)
 
         except OSError as exc:
             raise StorageError(

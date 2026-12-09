@@ -39,6 +39,9 @@ def decision(detail):
 
 @pytest.mark.parametrize("markdown", [
     "An invented claim [S99].",
+    "See [S1]. <script>test</script>",
+    "See [S1]. ![tracking](https://example.test/pixel)",
+    "See [S1]. [unverified](https://example.test/)",
     "An invented claim [s99].",
     "See [S1].\n\n[S1]: <javascript:alert(1)>",
     "See [S1].\n\n[S1]: <https://www.cisa.gov/unknown>",
@@ -132,5 +135,20 @@ async def test_removing_all_inline_markers_keeps_references_but_blocks_approval(
     assert "[S1]: <https://" in edited.json()["markdown"]
     detail = (await w.client.get("/review/" + edited.json()["draft_id"])).json()
     assert "Add at least one verified inline citation before approval." in detail["citations"]["issues"]
+    assert (await w.client.post("/review/decision", json=decision(detail))).status_code == 409
+    assert w.route.call_count == 2
+
+
+async def test_legacy_active_markdown_cannot_be_approved(research_workspace):
+    w = research_workspace
+    draft, _ = await make_article(w)
+    original = w.storage.load_draft(UUID(draft["draft_id"]))
+    legacy = original.model_copy(update={
+        "draft_id": uuid4(),
+        "markdown": original.markdown.replace("Review vendor guidance", "<img src=https://example.test/> Review vendor guidance"),
+    })
+    w.storage.save_draft(legacy)
+    detail = (await w.client.get(f"/review/{legacy.draft_id}")).json()
+    assert not detail["citations"]["valid"]
     assert (await w.client.post("/review/decision", json=decision(detail))).status_code == 409
     assert w.route.call_count == 2

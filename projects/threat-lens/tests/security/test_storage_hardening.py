@@ -205,13 +205,13 @@ def test_atomic_write_failure(
     storage,
     monkeypatch,
 ):
-    def fail_replace(*args, **kwargs):
+    def fail_link(*args, **kwargs):
         raise PermissionError("Synthetic failure.")
 
     monkeypatch.setattr(
         json_storage.os,
-        "replace",
-        fail_replace,
+        "link",
+        fail_link,
     )
 
     with pytest.raises(StorageError, match="write"):
@@ -340,3 +340,18 @@ def test_snapshot_size_boundary(
     )
 
     assert storage.load_intelligence(path) == []
+
+
+def test_snapshot_write_preserves_destination_created_after_precheck(storage, monkeypatch):
+    original_link = json_storage.os.link
+
+    def competing_link(source, destination):
+        destination.write_bytes(b"competing writer")
+        original_link(source, destination)
+
+    monkeypatch.setattr(json_storage.os, "link", competing_link)
+    with pytest.raises(StorageError, match="write"):
+        storage.save_intelligence([])
+    files = list(storage.processed_directory.iterdir())
+    assert len(files) == 1
+    assert files[0].read_bytes() == b"competing writer"

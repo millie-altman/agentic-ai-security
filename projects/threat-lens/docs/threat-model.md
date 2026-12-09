@@ -873,3 +873,25 @@ flowchart LR
 | Approval bypass and premature distribution | The application checks active revision, verified references and the SHA-256 of exact Markdown before creating a finished copy. Editing invalidates active approval. Publication verifies the finished file and approval and records an explicit operator confirmation. Local drafts can be copied for editing and remain unapproved. The application cannot enforce how an operator uses an exported file or independently confirm publication at a supplied URL. |
 
 The Phase 8 local regression suite exercises catalog filters and bounds, snapshot integrity and fallback, backup validation, quota and duplicate handling, citation checks, revision invalidation, and exact-byte publication checks. See the [Phase 8 verification record](development-log.md#phase-8-workbench-and-documentation) for measured results and scope.
+
+### Phase 8 implementation audit findings
+
+| Finding | Disposition |
+|---|---|
+| Active Markdown could enter an article through manual editing even though the local preview rendered it as text. An external Markdown renderer could treat the exported HTML, image, or inline link as active content. | Fixed. The shared article body check rejects these constructs, preserves managed citation links, and is also used during reference verification for approval, publication, and approved export. |
+| The snapshot writer checked the destination and subsequently used a replace operation. A competing creation between those steps could be overwritten. | Fixed. The writer publishes completed temporary bytes with an exclusive hard link. The regression test forces the collision and verifies that the competing file survives. |
+| The loopback API relied on Host validation, browser preflight, no CORS permissions, and an explicit custom header. A direct request that supplied both a foreign Origin and the custom header reached mutation logic. | Hardened. Mutation requests reject a supplied Origin different from the API origin. Ordinary browser preflight was already denied. A trusted local process can still omit or forge headers. |
+| Next.js development traces included request URLs and server-action arguments, which can contain search terms or editorial input. | Fixed. Disabled those development traces and reran the mocked workflow with synthetic search, topic and feedback markers. None appeared in the captured development log. |
+| CI evidence had a duplicate entry-point definition. Reports and review duplicated the Markdown download implementation. | Consolidated. The gates, expected inventories and content passed to the download are preserved. |
+
+The audit covered provider input separation, strict response and citation checks, zero model tools, explicit actions and persistent budgets, server-side secrets, source allowlists and transport bounds, preview rendering, approval and tamper checks, snapshot and backup controls, origin handling, and dependency and CI evidence. The [audit record](development-log.md#phase-8-implementation-audit) describes the exercised paths.
+
+Remaining exposure includes false claims with valid citations, provider retries and billing outside the local request ledger, machine-local processes with direct API or filesystem access, and untrusted third-party renderers. Hash sidecars detect mismatches but cannot authenticate a payload if both files can be replaced. Filename collision protection does not make an entire collection or restore crash-atomic. The evidence validator checks report content and inventory. It cannot establish the provenance of reports supplied by a compromised runner.
+
+### MVP release security scope
+
+Phase 9 exercised the implemented Phase 8 workbench. The release assumes a trusted single-user workstation, local-only HTTP listeners, writable project storage and a reviewer who can assess source support. Optional credentials authorize outbound calls to the fixed OpenAI provider and NVD only. The sample environment file lists the three application settings those integrations consume. The launcher also accepts the two loopback port overrides documented in the [README](../README.md#configuration-and-environment-variables).
+
+The audit confirmed that a saved subset of source data can reach OpenAI only after an explicit AI action. It also verified that the downloaded Markdown bytes matched the approved revision digest in the mocked workflow. Citation membership, source metadata, and exact bytes are review evidence. Assessment accuracy, adversarial model robustness and verification that an external site published the approved bytes still require separate evaluation.
+
+For public or multi-user deployment, revisit authentication, reviewer identity, authorization, network egress, secret and log retention, durable quotas, and authenticated provenance. Continue to track feed availability and source age for the local MVP. The [release verification log](development-log.md#mvp-release-preparation) records local evidence separately from the earlier hosted baseline.

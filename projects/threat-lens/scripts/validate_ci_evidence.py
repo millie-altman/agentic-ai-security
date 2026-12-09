@@ -528,20 +528,3 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
-
-def main():
-    """Return a nonzero exit code for incomplete security evidence."""
-    try:
-        validate_all_evidence()
-    except (EvidenceValidationError, OSError, UnicodeError) as exc:
-        print(
-            f"CI evidence validation failed: {exc}",
-            file=sys.stderr,
-        )
-        return 1
-
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

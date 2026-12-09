@@ -247,6 +247,7 @@ class ArticleReview:
     def approval_valid(self, row, draft):
         try:
             self.approved_file(row, draft)
+            self.require_verified_references(draft)
         except (ReviewConflict, StorageError):
             return False
         return True

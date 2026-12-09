@@ -410,3 +410,17 @@ The development command starts the local frontend and API. For frontend verifica
 Regenerate the five Python audit reports with `pip-audit`. Use `--require-hashes --disable-pip --strict` for the three lock audits. Use `--local --strict` with `PIPAPI_PYTHON_LOCATION` targeting each installed interpreter for the two environment audits. Generate a Bandit JSON report, pytest JUnit XML and two statement-and-branch coverage XML reports. Use `python -m scripts.validate_ci_evidence` to check the standard `ci-artifacts` bundle. The validator checks the expected packages and versions, so an audit of an outdated environment can report zero advisories and still fail the evidence gate.
 
 The Phase 8 local audits reported zero known vulnerabilities across the Python inventories and npm lock. The validator accepted all nine fresh Python evidence reports. See the [verification record](development-log.md#local-verification) for inventory counts and scope. The hosted November evidence and earlier dependency finding remain historical records. Advisory scans are point-in-time and cover reported issues for the collected package inventory.
+
+### Phase 8 implementation audit
+
+Reviewed the top-level Python and npm dependencies against the collector, API, provider, test, audit and workbench entry points. The audit kept the manifests and lockfiles intact. The browser test used a workspace-local tool outside the application dependency tree. Removed a duplicate CLI entry-point definition from the independent evidence validator while retaining its completeness and coverage checks.
+
+See the [implementation audit record](development-log.md#phase-8-implementation-audit) for the fresh lock and environment audit results and the validator outcome. The pinned hosted workflow and its historical controlled failure evidence are recorded above.
+
+## 14. MVP installation and release evidence
+
+Follow the [README quickstart](../README.md#getting-started) from a short local path on Windows. Verify Python 3.12.10 using the interpreter on PATH, create the virtual environment, install the bootstrap and runtime locks, run `pip check`, then use `npm.cmd ci --ignore-scripts` and `npm.cmd run dev`. Start from the development lock in a separate environment for verification. Keep private `.env` files, application data and verification outputs outside the release payload.
+
+The fresh-install check uses package registries and the supplied locks. It requires no model account or NVD credential. Windows installations without long-path support may fail deep inside SDK package paths if the checkout is deeply nested. Moving the source to a shorter path avoids changing dependency pins or hash verification.
+
+The [MVP verification record](development-log.md#mvp-release-preparation) lists the final local gates. Earlier audit reports and hosted results remain historical evidence. The validator checks the five expected Python inventories and four scan and test reports. The npm audit and production build remain separate frontend checks.

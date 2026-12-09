@@ -2,7 +2,7 @@
 
 ## Project Purpose
 
-ThreatLens is a security-first, agentic AI cyber threat intelligence platform for collecting, analyzing, researching, writing, and publishing intelligence reports with human oversight.
+ThreatLens is a security-first, agentic AI cyber threat intelligence platform for collecting, analyzing, researching, and drafting intelligence reports with human oversight. The local workbench exports reviewed Markdown and records publication that the operator completed externally.
 
 ## Development Principles
 
@@ -19,7 +19,7 @@ ThreatLens is a security-first, agentic AI cyber threat intelligence platform fo
 
 - Preserve existing security controls, tests, and CI gates.
 - Maintain the existing 98% coverage requirements.
-- Store API keys in environment variables.
+- Keep API keys server-side in the process environment or the ignored project-root `.env`. Keep only supported placeholders in `.env.example`.
 - Never commit credentials or expose them in logs.
 - Use the existing dependency locking and auditing process.
 - Treat external intelligence and AI responses as untrusted data.
@@ -32,12 +32,20 @@ ThreatLens is a security-first, agentic AI cyber threat intelligence platform fo
 
 ## Agent Responsibilities
 
-- **Research agent:** Collect, correlate, and analyze authorized intelligence with evidence.
+- **Collection pipeline:** Fetch, normalize, merge and persist authorized public intelligence without AI.
+- **Research agent:** Correlate verified records and produce a sourced assessment after an explicit user action.
 - **Writing agent:** Transform verified findings into readable, cited reports.
 - **Human reviewer:** Approve, reject, edit, or request revisions.
-- **Publishing agent:** Export or publish explicitly approved content.
+- **Publishing workspace:** Export the verified approved Markdown and record the operator's confirmation of external publication.
 
-Use native Python for orchestration unless a framework becomes necessary.
+Use native Python for orchestration unless a framework becomes necessary. Keep all model execution explicitly user-triggered. Research, drafting and AI revision use structured Responses API outputs with zero tools. Loading pages, collection, comparisons, manual edits, review decisions, export and publication recording must stay independent of provider calls.
+
+## MVP verification and local data
+
+- Follow the Windows PowerShell setup in [README.md](README.md) and launch with `npm.cmd run dev` on loopback.
+- Verify installs and tests in isolated workspaces. Mock provider and external feed calls for end-to-end testing. Keep real AI calls outside routine verification.
+- Preserve `data/raw/`, `data/processed/`, `data/research/`, `data/articles/`, their sidecars, the workflow database, and operator backups. Use synthetic fixtures or separate test paths for destructive test cases.
+- Run both 98% statement-and-branch coverage gates, Bandit, Python and npm audits, the production build and independent CI evidence validation. Preserve earlier evidence and record the scope of each fresh run.
 
 ## Development Workflow
 

@@ -50,6 +50,9 @@ class SnapshotAnalysisRequest(RefreshRequest):
 
 
 async def parse_action(request: Request, schema, limit=MAX_EDITORIAL_REQUEST_BYTES):
+    origin = request.headers.get("origin")
+    if origin is not None and origin != f"{request.url.scheme}://{request.url.netloc}":
+        raise HTTPException(403, "This action requires a same-origin request.")
     if request.headers.get("x-threatlens-research") != "1":
         raise HTTPException(403, "This action requires an explicit local request.")
     if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":

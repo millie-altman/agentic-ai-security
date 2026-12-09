@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { downloadMarkdown } from "./markdown-download";
 import { sourceHref } from "./citation-evidence";
 import {
   editorialStatus, generateArticle, openReview, readDraft, reviseArticle, saveManualDraft,
@@ -97,14 +98,6 @@ export default function EditorialWorkspace({ initial, selection }) {
     }
   }
 
-  function download() {
-    const url = URL.createObjectURL(new Blob([markdown], {type: "text/markdown;charset=utf-8"}));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `threatlens-${article.draft_id}.md`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
 
   return <>
     <header className="section-header">
@@ -175,7 +168,7 @@ export default function EditorialWorkspace({ initial, selection }) {
         <div className="editorial-buttons">
           <button className="button" disabled={pending} onClick={() => setEditing(!editing)}>{editing ? "Hide editor" : "Manual Editing"}</button>
           <button className="button" disabled={pending} onClick={copy}>Copy Markdown</button>
-          <button className="button" disabled={pending} onClick={download}>Download Markdown</button>
+          <button className="button" disabled={pending} onClick={() => downloadMarkdown(markdown, article.draft_id)}>Download Markdown</button>
         </div>
         {editing && <label>Markdown editor
           <textarea rows={14} maxLength={14000} value={markdown} onChange={event => setMarkdown(event.target.value)} />
