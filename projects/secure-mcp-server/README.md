@@ -1,57 +1,64 @@
 # Secure MCP Server
 
-**Status: Design only — no server implementation or measured controls yet.**
+**Status:** Initial read-only MVP implementation; verification pending.
 
-## Objective
+A local Model Context Protocol security lab exposing synthetic CTI and SOC records through the official Python SDK. This is a teaching prototype, not a production MCP service.
 
-Prototype a defensive security-information MCP server and test what happens when an AI client invokes tools through explicit trust boundaries. Protocol-specific implementation decisions must be validated against the version of the [official MCP specification](https://modelcontextprotocol.io/specification) in use.
+## Implemented scope
 
-## Proposed tools and policies
+| Tool | Reader | Analyst |
+| --- | --- | --- |
+| lookup_cve | Allow | Allow |
+| search_ioc | Allow | Allow |
+| query_logs | Deny | Allow |
+| Any write or unknown tool | Deny | Deny |
 
-| Tool | Scope | Proposed authorization | Human approval |
-| --- | --- | --- | --- |
-| `lookup_cve` | Public vulnerability lookup | Authenticated and rate-limited read | No |
-| `search_ioc` | Synthetic or public IOC catalog | Scoped read | No |
-| `query_logs` | Synthetic lab logs only | Role- and dataset-scoped read | No |
-| `create_incident` | Synthetic incident store | Explicit write privilege | Yes, for creation |
-| `update_incident` | Synthetic incident store | Explicit record-level write privilege | Yes |
+All records are fictional. No live APIs, filesystem tools, shell access, network listeners, or actual incident writes are implemented. No model API key is required.
 
-## Trust boundaries
+## Architecture
 
-```text
-MCP client (untrusted requests)
-  → transport / client identity verification
-  → authorization policy (identity + tool + resource)
-  → strict argument schema / limits
-  → approved sandbox tool adapter
-  → output validation and redaction
-  → structured audit record
-  → MCP response
+Local trusted launcher → MCP stdio adapter → deterministic policy → fixed fixtures → sanitized decision audit on stderr.
+
+The local launcher selects a role using an environment variable; callers cannot supply roles in tool arguments. This is **not remote authentication or per-user identity**. Anyone able to launch the process or modify its environment/code is inside the trust boundary. Run only under a restricted local OS account.
+
+## Setup (PowerShell, Python 3.12)
+
+From the repository root:
+
+```powershell
+cd projects/secure-mcp-server
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+$env:SECURE_MCP_ROLE = "reader"
+.\.venv\Scripts\python.exe server.py
 ```
 
-The model does not assign itself roles, approve actions, choose arbitrary filesystem roots, or override server policy.
+The server communicates over stdio; no browser page is expected. Stop with Ctrl+C. A compatible local MCP host can launch the absolute venv Python path with the absolute server.py path as its argument. Use a trusted launcher and do not expose it via an HTTP proxy.
 
-## Security requirements (proposed)
+## Test examples
 
-- Match authentication and transport protections to the chosen MCP deployment model.
-- Deny unknown tools, unexpected arguments, and unauthorized resource identifiers.
-- Restrict network and filesystem egress to allowlisted sandbox resources.
-- Separate read-only tools from state-changing operations.
-- Bind approvals to an actor, action, resource, arguments, and expiration.
-- Enforce bounded payloads, timeouts, concurrency, and rate limits.
-- Use environment variables or secret management; redact secrets in logs.
-- Reject tool descriptions and results that attempt to modify authorization policy.
+- lookup_cve with cve_id CVE-2099-0001 returns a fictional record.
+- search_ioc with indicator example.invalid returns a synthetic record.
+- query_logs with alert_id LAB-001 is denied for reader and allowed for analyst.
+- Invalid identifiers and unknown records fail closed.
+- Requests are limited to 30 per rolling minute per process, including policy-level failures.
 
-## Test plan
+Run just the standard-library policy tests with:
 
-- [ ] Unknown/disabled tool fails closed.
-- [ ] Anonymous or wrong-scope request is denied.
-- [ ] Malformed and oversized arguments are rejected.
-- [ ] Privileged tool requires fresh action-specific approval.
-- [ ] Mock tool-output injection cannot gain additional permissions.
-- [ ] Rate-limit and timeout behavior is measurable.
-- [ ] Audit records capture decisions without sensitive payloads.
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_policy.py -v
+```
 
-## Deliverables still to build
+## Security limitations
 
-Implementation, setup guide, threat model, integration tests, documented MCP protocol version, and evidence of actual behavior. All experiments will use approved synthetic datasets, never production logs or credentials.
+Role assignment is a local process configuration, not authenticated identity. Audit output covers policy decisions, not every rejected protocol message; stderr is not tamper-evident storage. SDK argument coercion and transport-level payload limits are not independently verified. Per-process rate limiting is not a global DoS defense. Dependency constraints are not a hash-pinned lockfile. No production use is supported.
+
+## Next phases
+
+1. Verify local unit and protocol integration tests and capture evidence.
+2. Pin and audit dependencies; add isolated CI with transport tests.
+3. Add explicit human approval outside the MCP tool surface before any mock write capability.
+4. Add authenticated remote transport only after threat modeling and specification review.
+
+See [threat model](docs/threat-model.md), [development log](docs/development-log.md), and the [official MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk). The adapter intentionally targets the v1 SDK API; the negotiated protocol version should be recorded during verification.
