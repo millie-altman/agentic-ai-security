@@ -1,171 +1,71 @@
 # Agentic AI Security Lab
 
-A hands-on research and engineering portfolio exploring the security,
-governance, architecture, and adversarial testing of agentic AI systems.
+A security engineering and research portfolio focused on building, threat-modeling, evaluating, and governing agentic AI systems.
 
-## About This Lab
+**Focus:** Agentic AI security · Cyber threat intelligence · Secure tool use · AI governance · Human oversight
 
-The Agentic AI Security Lab documents my progression from traditional
-cybersecurity into Agentic AI Security Engineering.
+This repository documents both implemented systems and proposed security experiments. **Designs and future work are explicitly identified; an architecture diagram is not evidence that a system has been built or tested.**
 
-The goal of this repository is not simply to build AI agents.
+## Featured implementation
 
-It is to understand how autonomous and semi-autonomous AI systems work,
-identify the security risks introduced by agentic architectures, and
-experiment with methods for designing, testing, monitoring, and governing
-those systems securely.
+### [ThreatLens — Cyber Threat Intelligence Workbench](projects/threat-lens/README.md)
 
-This repository combines:
+**Status:** Implemented local workbench; portfolio release preparation.
 
-- Agentic AI engineering
-- Cybersecurity engineering
-- AI red teaming
-- Threat modeling
-- Secure tool use
-- Model Context Protocol (MCP) security
-- Multi-agent security
-- AI governance
-- AI risk management
-- Security monitoring and observability
+ThreatLens is a security-first CTI platform with authorized data collection, normalized intelligence, integrity-checked local snapshots, search and comparison, optional operator-initiated AI research and drafting, source citations, human review, and Markdown export. The implementation includes Python services, a local API, a Next.js interface, tests, and CI security evidence.
 
----
+- [Architecture](projects/threat-lens/docs/architecture.md)
+- [Threat model](projects/threat-lens/docs/threat-model.md)
+- [Lab write-up](projects/threat-lens/docs/lab-writeup.md)
+- [Project README, setup, limitations, and historical test evidence](projects/threat-lens/README.md)
 
-## Current Focus
+Do not interpret historical CI metrics in its documentation as a real-time health or production-security guarantee.
 
-I am currently developing hands-on Agentic AI engineering skills through
-structured coursework and independent experimentation.
+## Project directory
 
-Course labs are documented within this repository and expanded with
-security-focused analysis where appropriate.
+| Project | Status | Engineering emphasis |
+| --- | --- | --- |
+| [ThreatLens](projects/threat-lens/) | **Implemented — release preparation** | CTI ingestion, evidence provenance, API, AI-assisted research, human review |
+| [Agent Security Playground](projects/agent-security-playground/) | **Design / planned implementation** | Prompt injection, tool misuse, least privilege, controlled adversarial tests |
+| [Secure MCP Server](projects/secure-mcp-server/) | **Design / planned implementation** | Tool-level authorization, authentication, input validation, approval, audit |
+| [Agentic SOC Analyst](projects/agentic-soc-analyst/) | **Design / planned implementation** | Alert triage, IOC enrichment, analyst evidence review, safe boundaries |
 
-Topics currently being explored include:
+Additional proposed work (including an AI red-team harness and deeper governance assessments) is tracked in [the roadmap](docs/roadmap.md), not presented as shipped software.
 
-- Agent architecture
-- Tool calling
-- Agent orchestration
-- Multi-agent systems
-- Memory
-- Retrieval
-- MCP
-- Human-in-the-loop systems
-- Agent security boundaries
-- Prompt injection
-- AI governance
+## Explore the lab
 
----
+| Area | What to find |
+| --- | --- |
+| [Research](research/) | Evidence-led analysis of prompt injection, indirect injection, and autonomous offensive cyber |
+| [Course labs](course-labs/) | Learning methodology and a reproducible lab record format |
+| [Governance](governance/) | AI risk assessment approach, reference control matrix, and sample assessment |
+| [Templates](templates/) | Reusable security engineering, lab, assessment, and research documents |
+| [Roadmap](docs/roadmap.md) | Skills progression and intended portfolio milestones |
+| [Skills matrix](docs/skills-matrix.md) | Skill tracking, learning objectives, and evidence links |
 
-## Repository Structure
+## Engineering methodology
 
-### `course-labs/`
+**Build → Understand → Threat Model → Attack (in an authorized lab) → Secure → Evaluate → Govern**
 
-Hands-on exercises completed while studying Agentic AI engineering.
+For each implemented project, the goal is to document:
+1. Problem, scope, architecture, data flow, and trust boundaries.
+2. Authorized tools and identities, with explicit action permissions.
+3. Threats, mitigations, assumptions, and residual risk.
+4. Reproducible tests and observed results (separated from proposed tests).
+5. Human review requirements, traceability, and limitations.
 
-Labs may be extended beyond the original coursework to explore security
-implications, attack surfaces, and defensive controls.
+## Research and publication
 
-### `projects/`
+[Research notes](research/) distinguish conceptual risks, controlled demonstrations, and documented real-world observations. Public-facing research may also appear at [Cyber Grad Chronicles](https://cybergradchronicles.com/research); published claims should retain accessible primary references, and publication requires human editorial review.
 
-Original Agentic AI security engineering projects.
+## Local development
 
-Projects will progress from small security experiments to complete
-agentic systems incorporating defensive architecture, adversarial
-testing, logging, authorization, and governance controls.
+Each project is independent. **Start with its own README and dependency instructions**; there is no single root-level application or install command. For ThreatLens setup, commands, configuration, and test instructions, see its [project README](projects/threat-lens/README.md). Do not use example agents with production credentials, real customer data, or unauthorized endpoints.
 
-### `research/`
+## Status and integrity
 
-Technical research and notes covering emerging Agentic AI security
-concepts, vulnerabilities, attacks, and defensive techniques.
+This is an actively maintained learning and engineering portfolio, not a certified or independently audited production system. Project status, feature completion, and test results are documented per project. Planned projects contain specifications and test plans only until implementation evidence is added.
 
-### `governance/`
+## Security and use
 
-AI governance and risk-management exercises including framework
-mapping, AI risk assessments, system inventories, control design,
-and compliance documentation.
-
-### `templates/`
-
-Reusable documentation templates for labs, projects, threat models,
-security assessments, and research.
-
-### `docs/`
-
-Portfolio roadmap, skills tracking, and supporting documentation.
-
----
-
-# Security Engineering Methodology
-
-Projects in this repository will increasingly follow a common lifecycle:
-
-Build → Understand → Threat Model → Attack → Secure → Evaluate → Govern
-
-This approach allows each project to examine both how an agentic system
-works and how that system could fail, be abused, or be secured.
-
----
-
-# Planned Projects
-
-## Agent Security Playground
-
-Build intentionally vulnerable tool-enabled agents and demonstrate
-common Agentic AI security failures before implementing defensive controls.
-
-**Topics:**
-Prompt injection, tool abuse, excessive agency, sensitive data exposure,
-memory poisoning, authorization, and human approval.
-
----
-
-## Secure MCP Server
-
-Design and implement an MCP environment with security controls around
-tool access, authentication, authorization, input validation, logging,
-and sensitive operations.
-
----
-
-## Agentic SOC Analyst
-
-Build a multi-agent cybersecurity investigation system capable of
-assisting with alert triage, indicator enrichment, threat intelligence,
-MITRE ATT&CK mapping, and incident reporting while maintaining
-human authorization for sensitive actions.
-
----
-
-## Agentic AI Red Team Harness
-
-Develop an automated security testing environment capable of evaluating
-AI agents against adversarial scenarios such as prompt injection,
-unauthorized tool use, information disclosure, and agent goal manipulation.
-
----
-
-## AI Governance & Risk Assessment
-
-Perform a complete governance and security assessment of an agentic
-AI system, including risk identification, control mapping, human
-oversight requirements, logging requirements, and supporting evidence.
-
----
-
-# Long-Term Goal
-
-The long-term goal of this lab is to develop practical expertise at the
-intersection of:
-
-**Cybersecurity + AI Engineering + AI Governance**
-
-and demonstrate the ability to build AI systems while understanding
-how to secure, evaluate, monitor, and govern them.
-
----
-
-## Status
-
-🚧 Active Learning & Development
-
-This repository will evolve as I continue building Agentic AI systems,
-completing labs, researching emerging security risks, and developing
-original security engineering projects.
+See [SECURITY.md](SECURITY.md) for the authorized-testing boundary and responsible disclosure guidance. Never commit secrets or sensitive records. This repository is licensed under [LICENSE](LICENSE).
