@@ -1,0 +1,33 @@
+- make sure citations and sources are accessible in human review and published in articles 
+for transparency and proof
+
+- have a button to re-run snapshots using AI or CLI for most recent updates without sucking 
+API costs
+
+- update development-log.md, README.md, architecture.md, threat-model.md, dependency-management.md, 
+and lab-writeup.md
+
+- improve and update UX and UI 
+    * pages for navigating CVEs on intelligence, 
+        - filter by topics? date published?
+    * clean up/organize side bar -- intelligence, snapshots and research library, research, reports, human review, publishing
+
+- clarify difference between side bar pages - for my clarity
+
+- intelligence: add "update" button to trigger API call to pull recent articles that are not 
+  duplicates of previous entries
+
+---------------------------------------------------------
+
+- move bootstrap-audit.json, development-environment-audit.json, development-lock-audit.json,
+runtime-environment-audit.json, and runtime-lock-audit.json to threat-lens if necessary. 
+
+- DONE update SECURITY.md to reflect changes of all projects in /agentic-ai-security/projects
+
+- DONE send Phase 8.3: improve UX and UI
+
+- DONE send Phase 8.4: documentation edits
+
+- DONE send Phase 9: security 
+
+- DONE send Phase 10: final documentation and security testing
