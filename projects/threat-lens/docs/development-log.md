@@ -571,3 +571,7 @@ The release file review checked branch changes against the local `origin/main` r
 The portfolio uses the public-source Intelligence screenshot. Other untracked dashboard captures display local drafts, research or usage. A tracked historical coverage screenshot shows a workstation path and browser chrome. The log retains the historical coverage number without embedding that screenshot. The tracked image still needs sanitizing or excluding from the release tree. Earlier commits remain outside the scope of any tip-only cleanup.
 
 Local technical gates passed. The release file set needs curation and hosted CI against the final revision. The case study and demo distinguish the prior mocked browser run from live source collection and the latest local gate run. The app remains a trusted-workstation MVP. Live model accuracy, source completeness, authenticated provenance, and crash-atomic multi-file recovery remain limitations.
+
+### Portfolio evidence selection
+
+The [README captures](../README.md#dashboard-screenshots) show collection and filtering with public records. The [lab evidence](lab-writeup.md#historical-coverage-evidence) preserves the historical coverage screenshots with their phase context. The [synthetic demo](portfolio.md#reproduce-the-demo) and its [sample brief](portfolio-sample.md) document the approval and export workflow without sharing workspace drafts or research.

@@ -196,15 +196,29 @@ The dashboard lives in `frontend/app/` and the API in `src/api.py`. The CLI call
 
 The ThreatLens logo opens the Overview. Topic filters use each record's stored intelligence type. The destination checks record selections against the current snapshot. Search, navigation, handoff, comparison, and collection use local logic. Research, drafting, and requested AI revisions require an explicit submission.
 
+### Dashboard screenshots
+
+These captures show the public intelligence catalog from a prior collection.
+
+![Intelligence catalog while a public-source refresh is running](images/collecting-intelligence-api.png)
+
+*Intelligence refresh runs on demand and leaves the saved catalog available while collection is in progress.*
+
+![Public CVE results filtered to high CVSS severity, with EPSS and KEV columns](images/intelligence-filtering.png)
+
+*The Intelligence page filters verified snapshots by source, severity, KEV status, and other metadata before handing selected records to Research or Reports.*
+
 ### Run research
 
 Set `OPENAI_API_KEY` and `OPENAI_MODEL` in ThreatLens's existing `.env` file. Use a model your API project can access that supports Responses Structured Outputs. Process environment values take precedence. The server reads settings on first use and reuses its client. Restart it after changing credentials or the model. Set `ai.enabled: false` in `config/settings.yaml` to disable all AI execution.
 
 Open **Research** in the dashboard. Enter a topic of up to 500 characters, select up to eight records, or use both. Starting research sends the topic and bounded excerpts from the matched public-source records to OpenAI. A topic with no local match can still return a general assessment, with the evidence gap shown. The collection pipeline and Intelligence dashboard work without OpenAI credentials.
 
-Results show source-reported facts separately from model assessments. Citation links point to the verified snapshot's authorized source URLs. The application validates citation identifiers, and the cited text still needs human review for what the source actually supports. Each completed run is saved as `data/research/<research-id>.json` with a SHA-256 sidecar.
+Results show source-reported facts separately from model assessments. Research returns validated URLs from the matched snapshot records. It uses the original article URL when present, the NVD detail page for NVD CVEs, or the collection URL when a record has no article link. The writer cites evidence IDs, and ThreatLens resolves those IDs to the saved URLs in Markdown. The model has no browsing tools. The application validates citation identifiers, and the cited text still needs human review for what the source actually supports. Each completed run is saved as `data/research/<research-id>.json` with a SHA-256 sidecar.
 
 ### Write and revise articles
+
+Generated drafts and AI revisions use one top-level Markdown heading for the report title, with level-two headings for sections and level-three headings for subsections.
 
 Open **Reports**. Select saved research and use **Generate Article from Existing Research**, or enter one or more comma- or space-separated CVEs, a topic, or both and use **Research & Write**. Records sent from Intelligence can also serve as the inputs for **Research & Write**. Choose a technical brief, executive summary, or public article and optionally enter writing instructions. A combined request reuses matching validated research from the current snapshot when available.
 
@@ -236,7 +250,7 @@ The Phase 8 local run passed 500 tests, including 380 application tests and 120 
 
 The Phase 9 security audit of the Phase 8 workbench passed 506 tests with 98.26% application coverage and 100.00% CI evidence module coverage. Its mocked browser run verified download of the exact approved Markdown and observed only three explicitly requested AI actions. See the [audit findings and verification](docs/development-log.md#phase-8-implementation-audit).
 
-The final MVP verification repeated the 506-test run and both coverage gates, with 98.26% application coverage and 100.00% CI evidence module coverage. It also confirmed the production build, a clean Windows install, loopback startup without credentials, and the display of a newly collected, verified partial snapshot. See the [final gate and setup results](docs/development-log.md#final-mvp-gates).
+The final MVP verification repeated the 506-test run and both coverage gates, with 98.26% application coverage and 100.00% CI evidence module coverage. It also confirmed the production build, a clean Windows install, loopback startup without credentials, and the display of a newly collected, verified partial snapshot. The [final readiness review](docs/development-log.md#final-release-readiness-review) confirmed zero Bandit findings, zero known vulnerabilities in the Python and npm audits, and acceptance of all nine CI evidence reports. The [setup verification](docs/development-log.md#final-mvp-gates) records the clean install and live collection.
 
 ## CI/CD security
 

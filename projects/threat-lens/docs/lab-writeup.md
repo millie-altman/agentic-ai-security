@@ -35,7 +35,27 @@ The project combines implementation, STRIDE analysis, adversarial regression tes
 | Portfolio fixture browser run | The documented fixture reached approved export. The downloaded digest matched approval, and the usage ledger recorded only the three deliberately triggered mock operations. The sample brief is available with the walkthrough. |
 | Final clean-install check | The lockfile install and loopback launch passed without credentials. A separate live public-source collection yielded 3,639 verified records with partial coverage while CISA advisories were unavailable. AI usage stayed at zero. |
 
-These results apply to the recorded runs. The [Phase 9 audit](development-log.md#phase-8-implementation-audit) and [final MVP verification](development-log.md#final-mvp-gates) distinguish local, mocked, live-collection, and hosted evidence.
+These results apply to the recorded runs. The [final readiness review](development-log.md#final-release-readiness-review) confirms the local gate results. The [Phase 9 audit](development-log.md#phase-8-implementation-audit) records the mocked approval and export checks. The [approved sample brief](portfolio-sample.md) uses synthetic evidence.
+
+### Historical coverage evidence
+
+The original Phase 1 baseline was 93% combined coverage. The reports below show the subsequent hardening stages. The final MVP gates appear in the table above.
+
+![Historical coverage report showing 96% combined coverage](../images/coverage-1c2-config-96.png)
+
+*Configuration hardening brought combined coverage to 96%.*
+
+![Historical coverage report showing 97% combined coverage](../images/coverage-1c3-storage-97.png)
+
+*Storage hardening brought combined coverage to 97%.*
+
+![Historical coverage report showing 98% combined coverage](../images/coverage-1c4-collector-98.png)
+
+*Collector hardening brought combined coverage to 98%.*
+
+![Historical coverage report showing 99% combined coverage](../images/coverage-1c5-integrity-99.png)
+
+*Application integrity tests brought combined coverage to 99%.*
 
 ## Remaining limitations and next steps
 

@@ -147,6 +147,10 @@ flowchart LR
 
 Selecting records, opening research history, previewing Markdown, and manually editing or approving a draft do not start the model. The collection path uses CISA KEV, NVD, FIRST EPSS, CISA advisories and Cisco Talos. The OpenAI Responses request is the only inference integration. Publication confirmation records local state and optional external metadata. The workbench does not contact a publishing service.
 
+![Intelligence catalog showing public CVEs, source provenance, and enrichment fields](../images/intelligence-preview.png)
+
+*The catalog presents source, CVSS, EPSS, and KEV fields from the latest verified snapshot. Selecting records hands their IDs and snapshot to Research or Reports.*
+
 Use [the operator setup](../README.md#getting-started) for loopback startup and the [Phase 9 audit record](development-log.md#phase-8-implementation-audit) for verified safeguards. The MVP assumes one trusted workstation. Multi-user access, durable background scheduling, and independent claim verification remain future work.
 
 ## 5. Component Responsibilities

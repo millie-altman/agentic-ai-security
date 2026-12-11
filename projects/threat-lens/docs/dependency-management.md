@@ -424,3 +424,5 @@ Follow the [README quickstart](../README.md#getting-started) from a short local 
 The fresh-install check uses package registries and the supplied locks. It requires no model account or NVD credential. Windows installations without long-path support may fail deep inside SDK package paths if the checkout is deeply nested. Moving the source to a shorter path avoids changing dependency pins or hash verification.
 
 The [MVP verification record](development-log.md#mvp-release-preparation) lists the final local gates. Earlier audit reports and hosted results remain historical evidence. The validator checks the five expected Python inventories and four scan and test reports. The npm audit and production build remain separate frontend checks.
+
+Keep generated audit JSON in ignored `ci-artifacts/` storage. A root `bootstrap-audit.json` is also ignored. See the [final readiness review](development-log.md#final-release-readiness-review) for the verified audit and CI evidence results.

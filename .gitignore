@@ -222,3 +222,4 @@ __marimo__/
 
 # Continuous integration artifacts
 ci-artifacts/
+/bootstrap-audit.json

@@ -13,8 +13,8 @@ def provider(workspace, request):
     body = json.loads(request.content)
     if body["text"]["format"]["name"] == "WrittenArticle":
         response = workspace.response({
-            "title": "Defensive brief",
-            "markdown": "## Impact\n\nReview the source [S1].",
+            "title": "# Defensive brief",
+            "markdown": "# Defensive brief\n\n# Impact\n\n### Context\n\n#### Details\n\nReview the source [S1].",
             "citations": ["S1"],
         })
     else:
@@ -38,7 +38,12 @@ async def test_combined_reuses_and_tracks_usage(research_workspace):
     draft = await generate(workspace)
     assert workspace.route.call_count == 2
     assert draft["status"] == "draft"
-    assert "[S1]: <https://" in draft["markdown"]
+    assert draft["title"] == "Defensive brief"
+    assert [line for line in draft["markdown"].splitlines() if line.startswith("#")] == [
+        "# Defensive brief", "## Impact", "### Context", "### Details", "## References",
+    ]
+    source = str(workspace.records[0].source.source_url)
+    assert f"[S1]: <{source}>" in draft["markdown"]
     assert (workspace.storage.data_directory / "articles" / "drafts" / f'{draft["draft_id"]}.md').exists()
     listed = (await workspace.client.get("/editorial")).json()
     assert listed["usage"]["input_tokens"] == 84 and listed["usage"]["output_tokens"] == 22

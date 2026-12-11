@@ -21,6 +21,10 @@ async def test_research_correlates_sources_and_saves_findings(research_workspace
     assert evidence[0]["kev_listed"] is True
     assert evidence[1]["epss"]["probability"] == 0.2
     assert evidence[1]["url"] == "https://api.first.org/data/v1/epss?cve=CVE-2026-1234"
+    by_source = {item["source_id"]: item for item in evidence}
+    assert by_source["nvd"]["url"] == "https://nvd.nist.gov/vuln/detail/CVE-2026-1234"
+    assert by_source["talos_news"]["url"] == "https://blog.talosintelligence.com/example/"
+    assert by_source["talos_news"]["source_url"] == "https://blog.talosintelligence.com/rss/"
     assert result["analysis"]["summary"]["citations"] == ["S1", "S2"]
     assert "synthetic-test-key" not in response.text
     saved = workspace.storage.load_research(UUID(result["research_id"]))
