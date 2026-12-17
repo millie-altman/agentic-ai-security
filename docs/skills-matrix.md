@@ -22,7 +22,7 @@ The purpose is to distinguish between:
 
 **Last reviewed:** December 12, 2026
 
-**Evidence scope:** [ThreatLens](https://github.com/millie-altman/threat-lens) is a local MVP in release preparation. Its AI workflow is operator-driven and tool-free, not an autonomous tool-using agent. The Secure MCP Server is a read-only local prototype with synthetic data. The Agentic SOC Analyst and Agent Security Playground are design-only. The November 28 hosted baseline recorded 351 passing regression tests, 99.30% application combined coverage and 98.67% CI-module combined coverage; these are historical results, not current guarantees.
+**Evidence scope:** [ThreatLens](https://github.com/millie-altman/threat-lens) is a local MVP in release preparation. Its AI workflow is operator-driven and tool-free, not an autonomous tool-using agent. The Secure MCP Server is an in-progress, AI-assisted prototype with synthetic data that I am still reviewing. The Agentic SOC Analyst and Agent Security Playground are design-only. The November 28 hosted baseline recorded 351 passing regression tests, 99.30% application combined coverage and 98.67% CI-module combined coverage; these are historical results, not current guarantees.
 
 # Skill Levels
 

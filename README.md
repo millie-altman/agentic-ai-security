@@ -27,7 +27,7 @@ Do not interpret historical CI metrics in its documentation as a real-time healt
 | --- | --- | --- |
 | [ThreatLens](https://github.com/millie-altman/threat-lens) | **Implemented — release preparation** | CTI ingestion, evidence provenance, API, AI-assisted research, human review |
 | [Agent Security Playground](projects/agent-security-playground/) | **Design / planned implementation** | Prompt injection, tool misuse, least privilege, controlled adversarial tests |
-| [Secure MCP Server](projects/secure-mcp-server/) | **Read-only local prototype** | Tool-level authorization, authentication, input validation, approval, audit |
+| [Secure MCP Server](projects/secure-mcp-server/) | **In progress — AI-assisted prototype, under review** | Tool-level authorization, authentication, input validation, approval, audit |
 | [Agentic SOC Analyst](projects/agentic-soc-analyst/) | **Design / planned implementation** | Alert triage, IOC enrichment, analyst evidence review, safe boundaries |
 
 Additional proposed work (including an AI red-team harness and deeper governance assessments) is tracked in [the roadmap](docs/roadmap.md), not presented as shipped software.
