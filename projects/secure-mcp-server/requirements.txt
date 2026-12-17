@@ -1,0 +1,2 @@
+# Deliberately use the v1 API; resolve and audit before deployment.
+mcp>=1.26,<2
