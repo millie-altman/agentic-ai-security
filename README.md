@@ -8,16 +8,16 @@ This repository documents both implemented systems and proposed security experim
 
 ## Featured implementation
 
-### [ThreatLens — Cyber Threat Intelligence Workbench](projects/threat-lens/README.md)
+### [ThreatLens — Cyber Threat Intelligence Workbench](https://github.com/millie-altman/threat-lens)
 
 **Status:** Implemented local workbench; portfolio release preparation.
 
 ThreatLens is a security-first CTI platform with authorized data collection, normalized intelligence, integrity-checked local snapshots, search and comparison, optional operator-initiated AI research and drafting, source citations, human review, and Markdown export. The implementation includes Python services, a local API, a Next.js interface, tests, and CI security evidence.
 
-- [Architecture](projects/threat-lens/docs/architecture.md)
-- [Threat model](projects/threat-lens/docs/threat-model.md)
-- [Lab write-up](projects/threat-lens/docs/lab-writeup.md)
-- [Project README, setup, limitations, and historical test evidence](projects/threat-lens/README.md)
+- [Architecture](https://github.com/millie-altman/threat-lens/blob/main/docs/architecture.md)
+- [Threat model](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md)
+- [Lab write-up](https://github.com/millie-altman/threat-lens/blob/main/docs/lab-writeup.md)
+- [Project README, setup, limitations, and historical test evidence](https://github.com/millie-altman/threat-lens)
 
 Do not interpret historical CI metrics in its documentation as a real-time health or production-security guarantee.
 
@@ -25,9 +25,9 @@ Do not interpret historical CI metrics in its documentation as a real-time healt
 
 | Project | Status | Engineering emphasis |
 | --- | --- | --- |
-| [ThreatLens](projects/threat-lens/) | **Implemented — release preparation** | CTI ingestion, evidence provenance, API, AI-assisted research, human review |
+| [ThreatLens](https://github.com/millie-altman/threat-lens) | **Implemented — release preparation** | CTI ingestion, evidence provenance, API, AI-assisted research, human review |
 | [Agent Security Playground](projects/agent-security-playground/) | **Design / planned implementation** | Prompt injection, tool misuse, least privilege, controlled adversarial tests |
-| [Secure MCP Server](projects/secure-mcp-server/) | **Design / planned implementation** | Tool-level authorization, authentication, input validation, approval, audit |
+| [Secure MCP Server](projects/secure-mcp-server/) | **Read-only local prototype** | Tool-level authorization, authentication, input validation, approval, audit |
 | [Agentic SOC Analyst](projects/agentic-soc-analyst/) | **Design / planned implementation** | Alert triage, IOC enrichment, analyst evidence review, safe boundaries |
 
 Additional proposed work (including an AI red-team harness and deeper governance assessments) is tracked in [the roadmap](docs/roadmap.md), not presented as shipped software.
@@ -60,7 +60,7 @@ For each implemented project, the goal is to document:
 
 ## Local development
 
-Each project is independent. **Start with its own README and dependency instructions**; there is no single root-level application or install command. For ThreatLens setup, commands, configuration, and test instructions, see its [project README](projects/threat-lens/README.md). Do not use example agents with production credentials, real customer data, or unauthorized endpoints.
+Each project is independent. **Start with its own README and dependency instructions**; there is no single root-level application or install command. For ThreatLens setup, commands, configuration, and test instructions, see its [project README](https://github.com/millie-altman/threat-lens). Do not use example agents with production credentials, real customer data, or unauthorized endpoints.
 
 ## Status and integrity
 
