@@ -22,7 +22,7 @@ The purpose is to distinguish between:
 
 **Last reviewed:** December 12, 2026
 
-**Evidence scope:** [ThreatLens](../projects/threat-lens/README.md) is a local MVP in release preparation. Its AI workflow is operator-driven and tool-free, not an autonomous tool-using agent. The Secure MCP Server, Agentic SOC Analyst and Agent Security Playground are design-only. The November 28 hosted baseline recorded 351 passing regression tests, 99.30% application combined coverage and 98.67% CI-module combined coverage; these are historical results, not current guarantees.
+**Evidence scope:** [ThreatLens](https://github.com/millie-altman/threat-lens) is a local MVP in release preparation. Its AI workflow is operator-driven and tool-free, not an autonomous tool-using agent. The Secure MCP Server is a read-only local prototype with synthetic data. The Agentic SOC Analyst and Agent Security Playground are design-only. The November 28 hosted baseline recorded 351 passing regression tests, 99.30% application combined coverage and 98.67% CI-module combined coverage; these are historical results, not current guarantees.
 
 # Skill Levels
 
@@ -45,20 +45,20 @@ A skill should only reach **Level 4** when there is clear portfolio evidence ins
 
 | Skill                       | Level | Evidence   | Next Step                          |
 | --------------------------- | ----: | ---------- | ---------------------------------- |
-| Agent architecture | 3 | [Operator-driven research and writing architecture](../projects/threat-lens/README.md) | Build autonomous agent prototype |
+| Agent architecture | 3 | [Operator-driven research and writing architecture](https://github.com/millie-altman/threat-lens) | Build autonomous agent prototype |
 | Agent loops                 |     1 | Coursework | Build simple agent loop            |
 | Tool calling                |     1 | Coursework | Complete tool-calling lab          |
-| Structured outputs | 4 | [Responses API and Pydantic validation](../projects/threat-lens/README.md) | Expand schema failure tests |
-| Agent orchestration | 3 | [Deterministic collection and editorial workflows](../projects/threat-lens/README.md) | Build autonomous orchestration |
+| Structured outputs | 4 | [Responses API and Pydantic validation](https://github.com/millie-altman/threat-lens) | Expand schema failure tests |
+| Agent orchestration | 3 | [Deterministic collection and editorial workflows](https://github.com/millie-altman/threat-lens) | Build autonomous orchestration |
 | Multi-agent systems         |     0 | —          | Build multi-agent experiment       |
 | Agent memory                |     0 | —          | Complete memory lab                |
-| Retrieval | 3 | [Verified snapshot and CVE evidence selection](../projects/threat-lens/README.md) | Build semantic retrieval |
+| Retrieval | 3 | [Verified snapshot and CVE evidence selection](https://github.com/millie-altman/threat-lens) | Build semantic retrieval |
 | RAG architecture            |     0 | —          | Build controlled RAG example       |
-| Human-in-the-loop workflows | 4 | [Revision-bound approval and publication checks](../projects/threat-lens/README.md) | Test reviewer workflows |
-| Agent evaluation | 3 | [Security regression and citation validation](../projects/threat-lens/README.md) | Evaluate model factual accuracy |
+| Human-in-the-loop workflows | 4 | [Revision-bound approval and publication checks](https://github.com/millie-altman/threat-lens) | Test reviewer workflows |
+| Agent evaluation | 3 | [Security regression and citation validation](https://github.com/millie-altman/threat-lens) | Evaluate model factual accuracy |
 | Agent deployment            |     0 | —          | Deploy controlled application      |
-| Model selection | 2 | [Explicit model configuration](../projects/threat-lens/README.md) | Benchmark models |
-| Prompt design | 3 | [Bounded prompts and separated evidence](../projects/threat-lens/README.md) | Evaluate prompt injection |
+| Model selection | 2 | [Explicit model configuration](https://github.com/millie-altman/threat-lens) | Benchmark models |
+| Prompt design | 3 | [Bounded prompts and separated evidence](https://github.com/millie-altman/threat-lens) | Evaluate prompt injection |
 
 ---
 
@@ -82,20 +82,20 @@ A skill should only reach **Level 4** when there is clear portfolio evidence ins
 
 | Skill                            | Level | Evidence                            | Next Step                          |
 | -------------------------------- | ----: | ----------------------------------- | ---------------------------------- |
-| AI attack surface identification | 4 | [STRIDE and AI trust boundaries](../projects/threat-lens/docs/threat-model.md) | Extend to tool-enabled agents |
+| AI attack surface identification | 4 | [STRIDE and AI trust boundaries](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Extend to tool-enabled agents |
 | Direct prompt injection          |     1 | Research                            | Perform controlled attack          |
-| Indirect prompt injection | 1 | [Untrusted external evidence design](../projects/threat-lens/docs/threat-model.md) | Run controlled injection tests |
+| Indirect prompt injection | 1 | [Untrusted external evidence design](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Run controlled injection tests |
 | System prompt extraction         |     0 | —                                   | Test controlled agent              |
 | Sensitive data leakage           |     1 | Security background                 | Demonstrate AI-specific example    |
 | Excessive agency                 |     1 | Research                            | Build over-permissioned agent      |
 | Unauthorized tool use            |     1 | Security background                 | Build tool-abuse test              |
-| Insecure output handling | 4 | [Schema, citation and Markdown validation](../projects/threat-lens/docs/threat-model.md) | Expand adversarial tests |
+| Insecure output handling | 4 | [Schema, citation and Markdown validation](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Expand adversarial tests |
 | Memory poisoning                 |     0 | —                                   | Build memory experiment            |
 | RAG poisoning                    |     0 | —                                   | Build poisoned-document lab        |
 | Tool-output manipulation         |     0 | —                                   | Build malicious tool-response lab  |
 | Agent goal manipulation          |     0 | —                                   | Build adversarial test             |
-| Secrets exposure | 4 | [Server-side keys and repository hygiene](../projects/threat-lens/docs/threat-model.md) | Add secret scanning |
-| Secure failure modes | 4 | [Fail-closed validation and verified snapshot fallback](../projects/threat-lens/docs/threat-model.md) | Expand fault tests |
+| Secrets exposure | 4 | [Server-side keys and repository hygiene](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Add secret scanning |
+| Secure failure modes | 4 | [Fail-closed validation and verified snapshot fallback](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Expand fault tests |
 
 ---
 
@@ -103,22 +103,22 @@ A skill should only reach **Level 4** when there is clear portfolio evidence ins
 
 | Skill                   | Level | Evidence                 | Next Step                              |
 | ----------------------- | ----: | ------------------------ | -------------------------------------- |
-| Least privilege | 3 | [Tool-free model and restricted local workflow](../projects/threat-lens/docs/threat-model.md) | Implement scoped MCP permissions |
+| Least privilege | 3 | [Tool-free model and restricted local workflow](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Implement scoped MCP permissions |
 | Zero Trust principles   |     2 | Cybersecurity knowledge  | Apply to agent architecture            |
 | Tool allowlisting       |     1 | Security knowledge       | Implement in Agent Security Playground |
 | Tool authorization      |     1 | Security knowledge       | Implement authorization layer          |
-| Human approval controls | 4 | [Exact revision ID and SHA-256 approval](../projects/threat-lens/docs/threat-model.md) | Test concurrent review |
-| Input validation | 4 | [Strict schemas, source and payload limits](../projects/threat-lens/docs/threat-model.md) | Expand regression tests |
-| Output validation | 4 | [Citation, schema and Markdown checks](../projects/threat-lens/docs/threat-model.md) | Evaluate semantic accuracy |
-| Secrets management | 4 | [Environment variables and server-side credentials](../projects/threat-lens/docs/threat-model.md) | Add secret scanning |
+| Human approval controls | 4 | [Exact revision ID and SHA-256 approval](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Test concurrent review |
+| Input validation | 4 | [Strict schemas, source and payload limits](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Expand regression tests |
+| Output validation | 4 | [Citation, schema and Markdown checks](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Evaluate semantic accuracy |
+| Secrets management | 4 | [Environment variables and server-side credentials](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Add secret scanning |
 | Agent identity          |     0 | —                        | Research identity models               |
 | Agent authentication    |     0 | —                        | Build authentication experiment        |
 | Agent authorization     |     1 | IAM knowledge            | Build scoped permissions               |
 | Secure memory           |     0 | —                        | Build memory-security experiment       |
-| Security logging | 4 | [Sanitized logs and categorized failures](../projects/threat-lens/docs/threat-model.md) | Add agent telemetry |
+| Security logging | 4 | [Sanitized logs and categorized failures](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Add agent telemetry |
 | Agent tracing           |     0 | —                        | Add tracing to project                 |
 | Policy enforcement      |     1 | Security background      | Build policy engine experiment         |
-| Rate limiting | 3 | [Daily AI budgets and concurrency bounds](../projects/threat-lens/docs/threat-model.md) | Test distributed rate limits |
+| Rate limiting | 3 | [Daily AI budgets and concurrency bounds](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Test distributed rate limits |
 
 ---
 
@@ -126,7 +126,7 @@ A skill should only reach **Level 4** when there is clear portfolio evidence ins
 
 | Skill                        | Level | Evidence                    | Next Step                          |
 | ---------------------------- | ----: | --------------------------- | ---------------------------------- |
-| Adversarial test planning | 3 | [ThreatLens security regression planning; not AI red teaming](../projects/threat-lens/README.md) | Build model-specific attack fixtures |
+| Adversarial test planning | 3 | [ThreatLens security regression planning; not AI red teaming](https://github.com/millie-altman/threat-lens) | Build model-specific attack fixtures |
 | Prompt injection testing     |     1 | Research                    | Build attack library               |
 | Jailbreak testing            |     0 | —                           | Controlled testing lab             |
 | Tool-abuse testing           |     0 | —                           | Build security tests               |
@@ -146,15 +146,15 @@ A skill should only reach **Level 4** when there is clear portfolio evidence ins
 
 | Skill                         | Level | Evidence                 | Next Step                             |
 | ----------------------------- | ----: | ------------------------ | ------------------------------------- |
-| Asset identification | 4 | [Protected asset inventory](../projects/threat-lens/docs/threat-model.md) | Extend to MCP implementation |
-| Trust-boundary identification | 4 | [Documented network, storage and AI boundaries](../projects/threat-lens/docs/threat-model.md) | Extend to MCP implementation |
-| Data-flow analysis | 4 | [System architecture and data-flow diagrams](../projects/threat-lens/docs/threat-model.md) | Extend to MCP implementation |
-| Threat-actor identification | 4 | [Documented adversary scenarios](../projects/threat-lens/docs/threat-model.md) | Extend to MCP implementation |
-| Attack-surface mapping | 4 | [Application and model attack surfaces](../projects/threat-lens/docs/threat-model.md) | Extend to MCP implementation |
-| Risk assessment | 4 | [STRIDE and likelihood-impact assessment](../projects/threat-lens/docs/threat-model.md) | Extend to MCP implementation |
-| Control selection | 4 | [Threat-to-control traceability](../projects/threat-lens/docs/threat-model.md) | Extend to MCP implementation |
-| Residual risk | 4 | [Documented residual risks](../projects/threat-lens/docs/threat-model.md) | Extend to MCP implementation |
-| AI-specific threat modeling | 4 | [Research and editorial model trust boundaries](../projects/threat-lens/docs/threat-model.md) | Extend to MCP implementation |
+| Asset identification | 4 | [Protected asset inventory](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Extend to MCP implementation |
+| Trust-boundary identification | 4 | [Documented network, storage and AI boundaries](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Extend to MCP implementation |
+| Data-flow analysis | 4 | [System architecture and data-flow diagrams](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Extend to MCP implementation |
+| Threat-actor identification | 4 | [Documented adversary scenarios](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Extend to MCP implementation |
+| Attack-surface mapping | 4 | [Application and model attack surfaces](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Extend to MCP implementation |
+| Risk assessment | 4 | [STRIDE and likelihood-impact assessment](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Extend to MCP implementation |
+| Control selection | 4 | [Threat-to-control traceability](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Extend to MCP implementation |
+| Residual risk | 4 | [Documented residual risks](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Extend to MCP implementation |
+| AI-specific threat modeling | 4 | [Research and editorial model trust boundaries](https://github.com/millie-altman/threat-lens/blob/main/docs/threat-model.md) | Extend to MCP implementation |
 
 ---
 
@@ -179,15 +179,15 @@ A skill should only reach **Level 4** when there is clear portfolio evidence ins
 | Skill                    | Level | Evidence                   | Next Step                   |
 | ------------------------ | ----: | -------------------------- | --------------------------- |
 | AI system inventory      |     0 | —                          | Build sample inventory      |
-| AI risk assessment | 4 | [Documented AI threats and residual risks](../projects/threat-lens/README.md) | Assess MCP implementation |
+| AI risk assessment | 4 | [Documented AI threats and residual risks](https://github.com/millie-altman/threat-lens) | Assess MCP implementation |
 | AI risk register         |     1 | Risk background            | Build project register      |
 | AI control mapping       |     0 | —                          | Map controls to framework   |
-| Human oversight planning | 4 | [Revision-bound human approval](../projects/threat-lens/README.md) | Evaluate reviewer controls |
+| Human oversight planning | 4 | [Revision-bound human approval](https://github.com/millie-altman/threat-lens) | Evaluate reviewer controls |
 | AI incident response     |     1 | IR knowledge               | Adapt IR plan for AI        |
 | AI acceptable-use policy |     0 | —                          | Draft policy                |
 | AI vendor risk           |     1 | Third-party risk awareness | Build vendor assessment     |
-| Evidence management | 4 | [Verified snapshots, provenance and CI evidence](../projects/threat-lens/README.md) | Package release evidence |
-| AI system documentation | 4 | [Architecture, threat model and development log](../projects/threat-lens/README.md) | Maintain documentation |
+| Evidence management | 4 | [Verified snapshots, provenance and CI evidence](https://github.com/millie-altman/threat-lens) | Package release evidence |
+| AI system documentation | 4 | [Architecture, threat model and development log](https://github.com/millie-altman/threat-lens) | Maintain documentation |
 | AI governance lifecycle  |     0 | —                          | Complete governance project |
 
 ---
@@ -214,7 +214,7 @@ A skill should only reach **Level 4** when there is clear portfolio evidence ins
 | Alert triage                 |     3 | Cybersecurity labs/projects | Integrate with SOC agent    |
 | IOC extraction               |     3 | CTI experience              | Automate with agent         |
 | IOC enrichment               |     3 | CTI projects                | Integrate with AI workflow  |
-| Threat-intelligence analysis | 4 | [CVE research, provenance and cited drafts](../projects/threat-lens/README.md) | Evaluate factual accuracy |
+| Threat-intelligence analysis | 4 | [CVE research, provenance and cited drafts](https://github.com/millie-altman/threat-lens) | Evaluate factual accuracy |
 | MITRE ATT&CK mapping         |     3 | Cybersecurity experience    | Automate carefully          |
 | Log analysis                 |     3 | Security labs               | Build log-analysis agent    |
 | Incident reporting           |     3 | Cybersecurity projects      | Generate AI-assisted report |
@@ -242,18 +242,18 @@ A skill should only reach **Level 4** when there is clear portfolio evidence ins
 
 | Skill                 | Level | Evidence                   | Next Step                        |
 | --------------------- | ----: | -------------------------- | -------------------------------- |
-| Python fundamentals | 4 | [Modular Python pipeline](../projects/threat-lens/README.md) | Maintain and extend implementation |
-| Functions | 4 | [Reusable processing and validation functions](../projects/threat-lens/README.md) | Maintain and extend implementation |
-| Modules/packages | 4 | [Collectors, schemas, storage and API modules](../projects/threat-lens/README.md) | Maintain and extend implementation |
-| API interaction | 4 | [HTTPX collectors and OpenAI Responses API](../projects/threat-lens/README.md) | Maintain and extend implementation |
-| JSON handling | 4 | [Strict parsing and validated snapshots](../projects/threat-lens/README.md) | Maintain and extend implementation |
-| Environment variables | 4 | [Optional server-side API credentials](../projects/threat-lens/README.md) | Maintain and extend implementation |
-| Exception handling | 4 | [Sanitized failures and controlled exit codes](../projects/threat-lens/README.md) | Maintain and extend implementation |
-| Logging | 4 | [Sanitized operational logs](../projects/threat-lens/README.md) | Maintain and extend implementation |
-| Testing | 4 | [Historical 351-test hosted regression baseline](../projects/threat-lens/README.md) | Maintain and extend implementation |
+| Python fundamentals | 4 | [Modular Python pipeline](https://github.com/millie-altman/threat-lens) | Maintain and extend implementation |
+| Functions | 4 | [Reusable processing and validation functions](https://github.com/millie-altman/threat-lens) | Maintain and extend implementation |
+| Modules/packages | 4 | [Collectors, schemas, storage and API modules](https://github.com/millie-altman/threat-lens) | Maintain and extend implementation |
+| API interaction | 4 | [HTTPX collectors and OpenAI Responses API](https://github.com/millie-altman/threat-lens) | Maintain and extend implementation |
+| JSON handling | 4 | [Strict parsing and validated snapshots](https://github.com/millie-altman/threat-lens) | Maintain and extend implementation |
+| Environment variables | 4 | [Optional server-side API credentials](https://github.com/millie-altman/threat-lens) | Maintain and extend implementation |
+| Exception handling | 4 | [Sanitized failures and controlled exit codes](https://github.com/millie-altman/threat-lens) | Maintain and extend implementation |
+| Logging | 4 | [Sanitized operational logs](https://github.com/millie-altman/threat-lens) | Maintain and extend implementation |
+| Testing | 4 | [Historical 351-test hosted regression baseline](https://github.com/millie-altman/threat-lens) | Maintain and extend implementation |
 | Async programming     |     0 | —                          | Learn as agent workflows require |
-| Type hints | 4 | [Typed schemas and data contracts](../projects/threat-lens/README.md) | Maintain and extend implementation |
-| Dependency management | 4 | [Hash-pinned dependencies and clean builds](../projects/threat-lens/README.md) | Maintain and extend implementation |
+| Type hints | 4 | [Typed schemas and data contracts](https://github.com/millie-altman/threat-lens) | Maintain and extend implementation |
+| Dependency management | 4 | [Hash-pinned dependencies and clean builds](https://github.com/millie-altman/threat-lens) | Maintain and extend implementation |
 
 ---
 
@@ -266,11 +266,11 @@ A skill should only reach **Level 4** when there is clear portfolio evidence ins
 | GitHub web editing     |     3 | Current workflow   | Continue                      |
 | Project organization   |     3 | Current portfolio  | Standardize templates         |
 | Issues                 |     1 | Limited use        | Use for project backlog       |
-| Branches | 3 | [ThreatLens feature branch workflow](../projects/threat-lens/README.md) | Standardize branch practices |
-| Pull requests | 3 | [ThreatLens pull request workflow](../projects/threat-lens/README.md) | Document review criteria |
+| Branches | 3 | [ThreatLens feature branch workflow](https://github.com/millie-altman/threat-lens) | Standardize branch practices |
+| Pull requests | 3 | [ThreatLens pull request workflow](https://github.com/millie-altman/threat-lens) | Document review criteria |
 | Releases               |     0 | —                  | Publish completed projects    |
-| GitHub Actions | 4 | [Automated security and quality gates](../.github/workflows/threatlens-ci.yml) | Add release verification |
-| Security documentation | 4 | [Threat model and SECURITY.md](../projects/threat-lens/README.md) | Document MCP controls |
+| GitHub Actions | 4 | [Automated security and quality gates](https://github.com/millie-altman/threat-lens/blob/main/.github/workflows/threatlens-ci.yml) | Add release verification |
+| Security documentation | 4 | [Threat model and SECURITY.md](https://github.com/millie-altman/threat-lens) | Document MCP controls |
 
 ---
 
@@ -284,7 +284,7 @@ A skill should only reach **Level 4** when there is clear portfolio evidence ins
 | Security event classification  |     2 | Cybersecurity background | Adapt to agents            |
 | Agent tracing                  |     0 | —                        | Add tracing                |
 | Anomaly detection              |     1 | Security background      | Apply to agent behavior    |
-| Security dashboards | 4 | [ThreatLens CTI workbench and evidence views](../projects/threat-lens/README.md) | Add AI telemetry dashboard |
+| Security dashboards | 4 | [ThreatLens CTI workbench and evidence views](https://github.com/millie-altman/threat-lens) | Add AI telemetry dashboard |
 | AI incident telemetry          |     0 | —                        | Define event schema        |
 
 ---
@@ -293,14 +293,14 @@ A skill should only reach **Level 4** when there is clear portfolio evidence ins
 
 | Skill                         | Level | Evidence                      | Next Step                      |
 | ----------------------------- | ----: | ----------------------------- | ------------------------------ |
-| Control documentation | 4 | [Threat-to-control traceability](../projects/threat-lens/README.md) | Map controls to AI frameworks |
+| Control documentation | 4 | [Threat-to-control traceability](https://github.com/millie-altman/threat-lens) | Map controls to AI frameworks |
 | Policy writing                |     2 | Professional documentation    | Draft AI policy                |
 | SOP development               |     3 | Professional experience       | Apply to AI governance         |
-| Evidence collection | 4 | [Verified snapshots and CI reports](../projects/threat-lens/README.md) | Package release evidence |
-| Risk documentation | 4 | [STRIDE residual-risk documentation](../projects/threat-lens/README.md) | Review before release |
-| Audit readiness | 3 | [Independent CI evidence validation; not an external audit](../projects/threat-lens/README.md) | Create release evidence package |
+| Evidence collection | 4 | [Verified snapshots and CI reports](https://github.com/millie-altman/threat-lens) | Package release evidence |
+| Risk documentation | 4 | [STRIDE residual-risk documentation](https://github.com/millie-altman/threat-lens) | Review before release |
+| Audit readiness | 3 | [Independent CI evidence validation; not an external audit](https://github.com/millie-altman/threat-lens) | Create release evidence package |
 | Framework crosswalks          |     0 | —                             | Build framework mapping        |
-| Control effectiveness testing | 4 | [Adversarial regression and hosted failure tests](../projects/threat-lens/README.md) | Add MCP security tests |
+| Control effectiveness testing | 4 | [Adversarial regression and hosted failure tests](https://github.com/millie-altman/threat-lens) | Add MCP security tests |
 
 ---
 
@@ -308,7 +308,7 @@ A skill should only reach **Level 4** when there is clear portfolio evidence ins
 
 | Portfolio Item | Engineering | Security | Red Team | Governance | Status |
 | --- | --- | --- | --- | --- | --- |
-| [ThreatLens](../projects/threat-lens/README.md) | Implemented | Implemented | Security regression only | Documented controls and risks | Local MVP / release preparation |
+| [ThreatLens](https://github.com/millie-altman/threat-lens) | Implemented | Implemented | Security regression only | Documented controls and risks | Local MVP / release preparation |
 | [Course Labs](../course-labs/) | Learning exercises | Varies | — | — | In progress |
 | [Agent Security Playground](../projects/agent-security-playground/README.md) | Planned | Planned | Planned | Planned | Design only |
 | [Secure MCP Server](../projects/secure-mcp-server/README.md) | Planned | Planned | Planned | Planned | Design only |

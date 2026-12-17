@@ -23,7 +23,7 @@ Do not turn a proposed capability into a completed resume bullet. Historical CI 
 
 ## Screenshot guidance
 
-Use descriptive, stable paths (for example `projects/threat-lens/images/citations-human-review.png`). Blur tokens, personal data, and internal systems. Label each image with context and the version it illustrates; do not imply that a mock feature is a live deployment.
+Use descriptive, stable paths (for example `images/citations-human-review.png`). Blur tokens, personal data, and internal systems. Label each image with context and the version it illustrates; do not imply that a mock feature is a live deployment.
 
 ## Cross-linking
 
