@@ -1,5 +1,7 @@
 # Agentic SOC Analyst
 
+> 📖 **Write-up on Cyber Grad Chronicles:** [Agentic SOC Analyst Engineering Journal](https://cybergradchronicles.com/research/agentic-soc-analyst-engineering-journal)
+
 **Status: Design only — no working analyst agent or validation results yet.**
 
 ## Goal

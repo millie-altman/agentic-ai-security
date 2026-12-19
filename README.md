@@ -1,5 +1,7 @@
 # Agentic AI Security Lab
 
+> 📖 **Write-up on Cyber Grad Chronicles:** [AI Security Research on Cyber Grad Chronicles](https://cybergradchronicles.com/research#ai-security-research)
+
 A security engineering and research portfolio focused on building, threat-modeling, evaluating, and governing agentic AI systems.
 
 **Focus:** Agentic AI security · Cyber threat intelligence · Secure tool use · AI governance · Human oversight

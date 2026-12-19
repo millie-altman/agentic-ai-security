@@ -1,5 +1,7 @@
 # Agent Security Playground
 
+> 📖 **Write-up on Cyber Grad Chronicles:** [Agent Security Playground Engineering Journal](https://cybergradchronicles.com/research/agent-security-playground-engineering-journal)
+
 **Status: Design only — implementation and testing not started.**
 
 ## Purpose

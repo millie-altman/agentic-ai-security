@@ -1,5 +1,7 @@
 # Secure MCP Server
 
+> 📖 **Write-up on Cyber Grad Chronicles:** [Secure MCP Server Engineering Journal](https://cybergradchronicles.com/research/secure-mcp-server-engineering-journal)
+
 **Status:** In progress. This read-only prototype was built with an AI coding assistant, and I am still reviewing the code. All 12 tests passed on December 17, 2026.
 
 A local Model Context Protocol security lab exposing synthetic CTI and SOC records through the official Python SDK. This is a teaching prototype, not a production MCP service.

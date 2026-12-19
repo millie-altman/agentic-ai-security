@@ -1,5 +1,7 @@
 # Agentic AI Security Research
 
+> 📖 **Write-ups on Cyber Grad Chronicles:** [Prompt Injection](https://cybergradchronicles.com/research/prompt-injection) · [Indirect Prompt Injection](https://cybergradchronicles.com/research/indirect-prompt-injection) · [Autonomous Offensive Cyber](https://cybergradchronicles.com/research/autonomous-offensive-cyber)
+
 This directory contains technical research and working notes related to the security of autonomous and agentic AI systems.
 
 The goal of this research is not only to document AI security concepts, but to connect each concept to practical attack paths, defensive controls, testing methods, threat models, and future portfolio projects.
